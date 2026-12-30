@@ -1,0 +1,48 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  --color-ink: #10223a;
+  --color-ink-2: #46566b;
+  --color-sky: #4fb3e8;
+  --color-sky-soft: #dff1fb;
+  --color-sky-deep: #11638f;
+  --color-flag: #ff7a1a;
+  --color-flag-soft: #ffeadb;
+  --color-flag-deep: #a34300;
+  --color-line: #e3e6ea;
+  --color-well: #f5f6f7;
+}
+
+:root { color-scheme: light; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  overflow-x: clip;
+}
+button, [role='button'], select, summary { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+@layer components {
+  .field {
+    @apply w-full min-h-11 rounded-xl border border-line bg-white px-3.5 py-2.5 text-base text-ink transition-colors hover:border-ink/40 focus:border-ink;
+  }
+  .btn, .btn-ink, .btn-line {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold transition-[background-color,color,transform] active:scale-[0.97] disabled:opacity-40;
+  }
+  .btn-ink { @apply bg-ink text-white hover:bg-[#1d3657]; }
+  .btn-line { @apply border border-line bg-white text-ink hover:border-ink; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
