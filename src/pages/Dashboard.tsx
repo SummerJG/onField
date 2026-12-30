@@ -68,7 +68,7 @@ export default function Dashboard() {
             <img src={pair} alt="" className="absolute right-3 bottom-0 w-[46%] max-w-[230px]" />
             <div className="relative flex items-center gap-3"><IconTile icon={UsersRound} size={44} /><h1 className="text-lg font-bold">{own ? '내 담당 현장실습생' : '지금 현장실습생'}</h1></div>
             <p className="relative mt-3 text-[clamp(80px,9vw,104px)] leading-none"><span className="big"><CountUp value={new Set(active.map((i) => i.studentId)).size} /></span><span className="ml-1 text-2xl font-bold">명</span></p>
-            <p className="relative mt-2 max-w-[48%] text-[14px] text-ink-2">{own ? '담당' : '전체'} 학생 {total}명 중 지금 실습 중</p>
+            <p className="relative mt-2 max-w-[48%] text-[14px] text-ink-2">{own ? '전체 담당 학생' : '전체 학생'} {total}명</p>
           </div>
           {stats.map(({ s, people, icon, tone, wave }) => (
             <div key={s} className="card relative min-h-[150px] overflow-hidden p-4 md:p-6">
