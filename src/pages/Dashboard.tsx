@@ -140,7 +140,7 @@ export default function Dashboard() {
               <thead><tr className="border-b border-ink text-[14px]"><th className="py-2.5 pr-3 font-semibold">기업</th><th className="pr-3 font-semibold max-sm:hidden">참여 직무</th><th className="px-2 text-right font-semibold">실습 중</th><th className="px-2 text-right font-semibold">복교</th><th className="pl-2 text-right font-semibold">취업 전환</th></tr></thead>
               <tbody>
                 {companies.filter((c) => !own || internships.some((i) => i.companyId === c.id)).map((c) => { const l = internships.filter((i) => i.companyId === c.id), n = (s: string) => l.filter((i) => statusOf(i) === s).length; return (
-                  <tr key={c.id} className="border-b border-line"><td className="py-3 pr-3 font-semibold">{c.name}</td><td className="pr-3 text-ink-2 max-sm:hidden">{uniq(l.map((i) => jobOf(i.jobId).name)).join(', ')}</td><td className="px-2 text-right font-semibold">{n('실습 중')}</td><td className="px-2 text-right">{n('복교')}</td><td className="pl-2 text-right">{n('취업 전환')}</td></tr>
+                  <tr key={c.id} className="border-b border-line"><td className="py-3 pr-3 font-semibold">{c.name}</td><td className="pr-3 text-ink-2 max-sm:hidden">{uniq(l.map((i) => jobOf(i.jobId).category)).join(', ')}</td><td className="px-2 text-right font-semibold">{n('실습 중')}</td><td className="px-2 text-right">{n('복교')}</td><td className="pl-2 text-right">{n('취업 전환')}</td></tr>
                 ) })}
               </tbody>
             </table>

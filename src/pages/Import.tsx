@@ -107,7 +107,7 @@ export default function Import() {
           <input id="import-files" type="file" multiple disabled={busy} className="sr-only" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void take(f) }} />
         </label>
         <div className="grid gap-4">
-          <div className="card p-5"><div className="flex items-center gap-3"><IconTile icon={Sparkles} tone="lemon" /><h2 className="font-bold">예시 파일</h2></div><p className="mt-2 text-ink-2">가상 학생 48명의 엑셀과 사진 9장이 처음 접속할 때 자동으로 적용됩니다. 비웠다면 다시 불러올 수 있습니다.</p><button type="button" className="btn-ink mt-3 w-full" disabled={busy} onClick={() => { setBusy(true); void sampleFiles().then(take).catch(() => { setBusy(false); setError('예시 파일을 불러오지 못했습니다.') }) }}>예시 파일 불러오기</button></div>
+          <div className="card p-5"><div className="flex items-center gap-3"><IconTile icon={Sparkles} tone="lemon" /><h2 className="font-bold">예시 파일</h2></div><p className="mt-2 text-ink-2">가상 학생 49명의 엑셀과 사진 9장이 처음 접속할 때 자동으로 적용됩니다. 비웠다면 다시 불러올 수 있습니다.</p><button type="button" className="btn-ink mt-3 w-full" disabled={busy} onClick={() => { setBusy(true); void sampleFiles().then(take).catch(() => { setBusy(false); setError('예시 파일을 불러오지 못했습니다.') }) }}>예시 파일 불러오기</button></div>
           <div className="card p-5"><div className="flex items-center gap-3"><IconTile icon={ImagePlus} /><h2 className="font-bold">사진 파일 이름</h2></div><p className="num mt-2 text-ink-2"><b className="text-ink">30101.jpg</b> 증명사진<br /><b className="text-ink">30101_전표입력.jpg</b> 현장실습 사진</p></div>
         </div>
       </section>
