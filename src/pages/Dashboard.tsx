@@ -1,11 +1,12 @@
 import { motion } from 'motion/react'
 import { useMemo, useState } from 'react'
-import { ArrowRight, BriefcaseBusiness, ChevronDown, Flag, RefreshCw, UsersRound } from 'lucide-react'
+import { ArrowRight, BriefcaseBusiness, ChevronDown, ChevronRight, Flag, RefreshCw, UsersRound } from 'lucide-react'
 import pair from '../assets/pair.webp'
 import school from '../assets/school.webp'
 import { Avatar } from '../components/Avatar'
 import { NoData } from '../components/NoData'
-import { CountUp, Donut, IconTile, Progress, Wave } from '../components/ui'
+import { StatusList } from '../components/StatusList'
+import { CountUp, Donut, IconTile, Progress, Sheet, Wave } from '../components/ui'
 import type { Internship, VisitStudent } from '../data/types'
 import { TODAY, active as everyActive, agreementOf, canSee, canSeeStudent, companies, companyOf, daysBetween, groupBy, internshipOf, internships as everyInternship, jobOf, returns, statusOf, studentOf, students, teacherName, uniq, visitsOf } from '../lib/derive'
 import { go } from '../lib/route'
@@ -26,6 +27,7 @@ export default function Dashboard() {
   const [teacher, setTeacher] = useState('')
   const see = canSee(me!)
   const active = everyActive.filter(see), internships = everyInternship.filter(see)
+  const [shown, setShown] = useState<{ title: string; list: Internship[] } | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const done = useMemo(() => new Set(active.filter((i) => visitsOf(i, visits).length).map((i) => i.id)), [visits, data, me])
   const total = students.filter((x) => canSeeStudent(me!, x.id)).length
@@ -38,7 +40,7 @@ export default function Dashboard() {
     { s: '복교', icon: RefreshCw, tone: 'rose', wave: 'text-peony-soft' },
     { s: '실습 종료', icon: Flag, tone: 'lemon', wave: 'text-lemon-soft' },
     { s: '취업 전환', icon: BriefcaseBusiness, tone: 'olive', wave: 'text-olive-soft' },
-  ] as const).map((x) => ({ ...x, people: new Set(internships.filter((i) => statusOf(i) === x.s).map((i) => i.studentId)).size }))
+  ] as const).map((x) => ({ ...x, list: internships.filter((i) => statusOf(i) === x.s) }))
 
   const mine = (list: Internship[]) => list.filter((i) => see(i) && (!teacher || i.visitTeacherId === teacher || i.teacherId === teacher))
   const reports = (f: (s: VisitStudent) => boolean) => visits.filter((v) => !own || v.teacherId === me!.name).flatMap((v) => v.students.filter(f).map((s) => internshipOf(s.internshipId)))
@@ -60,23 +62,26 @@ export default function Dashboard() {
           <img src={school} alt="" className="absolute right-0 bottom-0 w-[380px] max-w-none max-md:-right-10 md:w-[46%] md:max-w-[520px]" />
           <p className="relative text-ink-2">{me!.name} 선생님, 안녕하세요</p>
           <p className="relative mt-0.5 text-[clamp(20px,2.200vw,27px)] leading-snug font-bold tracking-tight">시선은 하나님에게로,<br />도전은 세계로!</p>
+          <h1 className="sr-only">대시보드</h1>
         </section>
         {!data.bundles.length && <div className="mt-4 pb-8"><NoData /></div>}
         {data.bundles.length > 0 && <section className="mt-4 grid grid-cols-3 gap-3 md:gap-4 xl:grid-cols-[1.750fr_1fr_1fr_1fr]" aria-label="학생 현황">
-          <div className="card relative col-span-3 min-h-[212px] overflow-hidden p-6 xl:col-span-1">
+          <motion.button type="button" whileHover={{ y: -4 }} whileTap={{ scale: 0.99 }} aria-haspopup="dialog" aria-label="현장실습생 명단 보기" onClick={() => setShown({ title: own ? '내 담당 현장실습생' : '지금 현장실습생', list: active })} className="card group relative col-span-3 flex min-h-[212px] flex-col justify-start overflow-hidden p-6 text-left transition-shadow hover:shadow-[0_10px_28px_#1b2d551f] xl:col-span-1">
+            <ChevronRight size={22} className="absolute top-5 right-4 z-10 text-ink-2 transition-transform group-hover:translate-x-1" />
             <Wave className="text-dusk-soft" />
             <img src={pair} alt="" className="absolute right-3 bottom-0 w-[46%] max-w-[230px]" />
-            <div className="relative flex items-center gap-3"><IconTile icon={UsersRound} size={44} /><h1 className="text-lg font-bold">{own ? '내 담당 현장실습생' : '지금 현장실습생'}</h1></div>
+            <div className="relative flex items-center gap-3"><IconTile icon={UsersRound} size={44} /><span className="text-lg font-bold">{own ? '내 담당 현장실습생' : '지금 현장실습생'}</span></div>
             <p className="relative mt-3 text-[clamp(80px,9vw,104px)] leading-none"><span className="big"><CountUp value={new Set(active.map((i) => i.studentId)).size} /></span><span className="ml-1 text-2xl font-bold">명</span></p>
             <p className="relative mt-2 max-w-[48%] text-[14px] text-ink-2">{own ? '전체 담당 학생' : '전체 학생'} {total}명</p>
-          </div>
-          {stats.map(({ s, people, icon, tone, wave }) => (
-            <div key={s} className="card relative min-h-[150px] overflow-hidden p-4 md:p-6">
+          </motion.button>
+          {stats.map(({ s, list, icon, tone, wave }) => (
+            <motion.button type="button" key={s} whileHover={{ y: -4 }} whileTap={{ scale: 0.98 }} aria-haspopup="dialog" aria-label={`${s} 학생 명단 보기`} onClick={() => setShown({ title: s, list })} className="card group relative min-h-[150px] overflow-hidden p-4 text-left transition-shadow hover:shadow-[0_10px_28px_#1b2d551f] md:p-6">
+              <ChevronRight size={20} className="absolute top-4 right-3 z-10 text-ink-2 transition-transform group-hover:translate-x-1 max-sm:hidden" />
               <Wave className={wave} />
-              <div className="relative flex flex-wrap items-center gap-2.5"><IconTile icon={icon} tone={tone} size={40} /><h2 className="font-bold">{s}</h2></div>
-              <p className="relative mt-3"><span className="big text-4xl md:text-5xl"><CountUp value={people} /></span><span className="ml-0.5 font-bold">명</span></p>
+              <div className="relative flex flex-wrap items-center gap-2.5"><IconTile icon={icon} tone={tone} size={40} /><span className="font-bold">{s}</span></div>
+              <p className="relative mt-3"><span className="big text-4xl md:text-5xl"><CountUp value={new Set(list.map((i) => i.studentId)).size} /></span><span className="ml-0.5 font-bold">명</span></p>
               <p className="relative text-[13px] text-ink-2">{own ? '담당 학생 누적' : '학년도 누적'}{s === '복교' && again > 0 && <span className="block">{again}명은 다시 실습 중</span>}</p>
-            </div>
+            </motion.button>
           ))}
         </section>}
       </div>
@@ -147,6 +152,7 @@ export default function Dashboard() {
           </div>
         </section>
       </div>}
+      <Sheet side open={!!shown} onClose={() => setShown(null)} label={shown ? `${shown.title} 명단` : '명단'}>{shown && <StatusList title={shown.title} list={shown.list} onLeave={() => setShown(null)} />}</Sheet>
     </>
   )
 }

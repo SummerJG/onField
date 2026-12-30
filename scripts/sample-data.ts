@@ -173,7 +173,13 @@ export const demoVisits: Visit[] = []
   const who = (s: { internshipId: string }) => students.find((x) => x.id === internships.find((i) => i.id === s.internshipId)!.studentId)!.name
   demoVisits.forEach((x) => x.students.forEach((s) => {
     if (who(s) === '강도윤') s.submittedAt = undefined
-    if (who(s) === '김태린') { s.submittedAt = addDays(x.date, 1); s.confirmedAt = undefined }
+    if (who(s) === '김태린') {
+      // 함께 넣어 둔 보고서 서식(samples/reports)과 같은 내용
+      s.work = '여행 일정표를 정확히 입력하며, 예약 서류를 검토한 뒤 빠진 항목을 스스로 확인함.'
+      s.adapt = '동료와 원활하게 소통하고 출근 시간을 잘 지킴.'
+      s.followup = '고객 응대 표현 보충 자료를 전달함.'
+      s.submittedAt = addDays(x.date, 1); s.confirmedAt = undefined
+    }
   }))
   demoVisits.forEach((x) => x.students.forEach((s) => { if (!s.submittedAt) s.confirmedAt = undefined }))
 }
