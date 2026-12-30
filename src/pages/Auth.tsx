@@ -68,13 +68,13 @@ export default function Auth() {
           <div className="mt-8 border-t border-line pt-6">
             <p className="font-semibold">체험용 계정으로 둘러보기</p>
             <div className="mt-3 grid gap-2">
-              {[['admin@onfield.example', '관리자', '전체 현황과 회원 승인'], ['teacher@onfield.example', '교사', '담당 학생과 순회지도 기록']].map(([mail, role, what]) => (
+              {[['admin@onfield.example', '관리자', '학생 등록, 전체 현황, 회원 승인'], ['teacher@onfield.example', '교사', '담당 학생과 순회지도 기록']].map(([mail, role, what]) => (
                 <button key={mail} type="button" onClick={() => enter(mail)} className="group flex min-h-14 items-center gap-3 rounded-xl border border-line bg-white px-4 text-left transition-colors hover:border-dusk hover:bg-dusk-soft">
                   <span className="flex-1"><b>{role}</b><span className="ml-2 text-ink-2">{what}</span></span><ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
                 </button>
               ))}
             </div>
-            <p className="mt-4 text-[13px] text-ink-2">시연판입니다. 가입 정보는 이 브라우저에만 저장되며, 이메일 소유 여부는 확인하지 않습니다.</p>
+            <p className="mt-4 text-[13px] text-ink-2">처음에는 학생이 비어 있습니다. 관리자로 들어가 예시 파일을 불러와 보세요. 가입 정보는 이 브라우저에만 저장되며, 이메일 소유 여부는 확인하지 않습니다.</p>
           </div>
         </div>
       </section>

@@ -4,10 +4,10 @@ import { ArrowRight, BriefcaseBusiness, ChevronDown, Flag, RefreshCw, UsersRound
 import pair from '../assets/pair.webp'
 import school from '../assets/school.webp'
 import { Avatar } from '../components/Avatar'
+import { NoData } from '../components/NoData'
 import { CountUp, Donut, IconTile, Progress, Wave } from '../components/ui'
-import { TODAY, companies, internships, returns } from '../data/demo'
 import type { Internship } from '../data/types'
-import { active, agreementOf, companyOf, cumulative, daysBetween, groupBy, internshipOf, jobOf, statusOf, studentOf, teacherName, uniq, visitsOf } from '../lib/derive'
+import { TODAY, active, agreementOf, companies, companyOf, cumulative, daysBetween, groupBy, internshipOf, internships, jobOf, returns, statusOf, studentOf, teacherName, uniq, visitsOf } from '../lib/derive'
 import { go } from '../lib/route'
 import { useStore } from '../lib/store'
 
@@ -21,17 +21,17 @@ const Face = ({ it, size = 40, ring }: { it: Internship; size?: number; ring?: b
 }
 
 export default function Dashboard() {
-  const { visits, me } = useStore()
-  const [teacher, setTeacher] = useState(me!.role === '교사' ? me!.id : '')
+  const { visits, me, data } = useStore()
+  const [teacher, setTeacher] = useState(me!.role === '교사' ? me!.name : '')
   const [open, setOpen] = useState<string | null>(null)
-  const done = useMemo(() => new Set(active.filter((i) => visitsOf(i, visits).length).map((i) => i.id)), [visits])
+  const done = useMemo(() => new Set(active.filter((i) => visitsOf(i, visits).length).map((i) => i.id)), [visits, data])
   const board = [...groupBy(active, (i) => i.companyId)].sort((a, b) => b[1].length - a[1].length)
   const waiting = active.filter((i) => !done.has(i.id))
   const stats = ([
     { s: '복교', icon: RefreshCw, tone: 'rose', wave: 'text-peony-soft' },
     { s: '실습 종료', icon: Flag, tone: 'lemon', wave: 'text-lemon-soft' },
     { s: '취업 전환', icon: BriefcaseBusiness, tone: 'olive', wave: 'text-olive-soft' },
-  ] as const).map((x) => ({ ...x, ...cumulative(x.s) }))
+  ] as const).map((x) => ({ ...x, people: cumulative(x.s) }))
 
   const mine = (list: Internship[]) => list.filter((i) => !teacher || i.visitTeacherId === teacher || i.teacherId === teacher)
   const unsent = visits.flatMap((v) => v.students.filter((s) => !s.submittedAt).map((s) => internshipOf(s.internshipId)))
@@ -44,6 +44,7 @@ export default function Dashboard() {
     { id: 'agr', title: '협약서 없음', why: '아직 올린 파일이 없습니다', list: mine(active.filter((i) => !agreementOf(i))) },
   ].filter((t) => t.list.length)
   const visitors = uniq(active.map((i) => i.visitTeacherId)).sort()
+  const options = uniq([...visitors, ...(teacher ? [teacher] : [])]).sort()
 
   return (
     <>
@@ -53,7 +54,8 @@ export default function Dashboard() {
           <p className="relative text-ink-2">{me!.name} 선생님, 안녕하세요</p>
           <p className="relative mt-0.5 text-[clamp(20px,2.200vw,27px)] leading-snug font-bold tracking-tight">시선은 하나님에게로,<br />도전은 세계로!</p>
         </section>
-        <section className="mt-4 grid grid-cols-3 gap-3 md:gap-4 xl:grid-cols-[1.750fr_1fr_1fr_1fr]" aria-label="학생 현황">
+        {!data.bundles.length && <div className="mt-4 pb-8"><NoData /></div>}
+        {data.bundles.length > 0 && <section className="mt-4 grid grid-cols-3 gap-3 md:gap-4 xl:grid-cols-[1.750fr_1fr_1fr_1fr]" aria-label="학생 현황">
           <div className="card relative col-span-3 min-h-[212px] overflow-hidden p-6 xl:col-span-1">
             <Wave className="text-dusk-soft" />
             <img src={pair} alt="" className="absolute right-3 bottom-0 w-[46%] max-w-[230px]" />
@@ -68,15 +70,15 @@ export default function Dashboard() {
               <p className="relative text-[13px] text-ink-2">학년도 누적</p>
             </div>
           ))}
-        </section>
+        </section>}
       </div>
 
-      <div className="mx-auto grid max-w-[1312px] gap-4 px-5 py-4 md:px-9 xl:grid-cols-[1.15fr_1fr]">
+      {data.bundles.length > 0 && <div className="mx-auto grid max-w-[1312px] gap-4 px-5 py-4 md:px-9 xl:grid-cols-[1.15fr_1fr]">
         <section className="card p-5 md:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-2xl font-bold tracking-tight">오늘 할 일</h2>
             <select id="dash-teacher" aria-label="담당교사" className="field !w-auto" value={teacher} onChange={(e) => setTeacher(e.target.value)}>
-              <option value="">모든 교사</option>{visitors.map((t) => <option key={t} value={t}>{teacherName(t)}</option>)}
+              <option value="">모든 교사</option>{options.map((t) => <option key={t} value={t}>{teacherName(t)}</option>)}
             </select>
           </div>
           {todo.length === 0 && <p className="mt-4 rounded-2xl bg-well p-6">남은 일이 없습니다.</p>}
@@ -136,7 +138,7 @@ export default function Dashboard() {
             </table>
           </div>
         </section>
-      </div>
+      </div>}
     </>
   )
 }

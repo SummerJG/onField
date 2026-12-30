@@ -8,7 +8,7 @@ import { useStore } from '../lib/store'
  * size를 주면 작은 정사각형, 주지 않으면 부모 너비를 채우는 4:5 사진이 된다.
  */
 export function Avatar({ student, size, ring, className = '' }: { student: Student; size?: number; ring?: boolean; className?: string }) {
-  const url = useStore().idPhoto[student.id]
+  const url = useStore().photos.id[student.id]
   const f = student.gender === '여'
   return (
     <span

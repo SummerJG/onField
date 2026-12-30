@@ -3,9 +3,9 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ImagePlus, X } from 'lucide-react'
 import { Avatar } from '../components/Avatar'
 import { useLightbox } from '../components/Lightbox'
-import { TODAY } from '../data/demo'
-import type { VisitStudent } from '../data/types'
-import { active, companyOf, studentOf, teacherName, uniq } from '../lib/derive'
+import type { Photo, VisitStudent } from '../data/types'
+import { toPhotos } from '../lib/files'
+import { TODAY, active, companyOf, studentOf, teacherName, uniq } from '../lib/derive'
 import { load, remove, save } from '../lib/storage'
 import { useStore } from '../lib/store'
 
@@ -16,12 +16,12 @@ interface Draft { owner: string; companyId: string; ids: string[]; date: string;
 export default function VisitForm({ seed, onDone }: { seed: string; onDone: () => void }) {
   const { me, addVisit, notify } = useStore()
   const zoom = useLightbox()
-  const allowed = active.filter((i) => me!.role === '관리자' || [i.visitTeacherId, i.teacherId].includes(me!.id))
+  const allowed = active.filter((i) => me!.role === '관리자' || [i.visitTeacherId, i.teacherId].includes(me!.name))
   const first = allowed.find((i) => i.studentId === seed)
   const saved = seed ? undefined : load<Draft | undefined>('draft', undefined)
-  const restored = saved?.owner === me!.id ? saved : undefined
+  const restored = saved?.owner === me!.id && saved.ids.every((x) => allowed.some((i) => i.id === x)) ? saved : undefined
   const [d, setD] = useState<Draft>(restored ?? { owner: me!.id, companyId: first?.companyId ?? '', ids: first ? [first.id] : [], date: TODAY, method: methods[0], interview: '', entries: {} })
-  const [photos, setPhotos] = useState<{ name: string; url: string }[]>([])
+  const [photos, setPhotos] = useState<Photo[]>([])
   const [error, setError] = useState('')
   const set = (p: Partial<Draft>) => { setD((x) => ({ ...x, ...p })); setError('') }
   useEffect(() => { if (!seed && d.companyId) save('draft', d) }, [d, seed])
@@ -29,18 +29,25 @@ export default function VisitForm({ seed, onDone }: { seed: string; onDone: () =
   const people = allowed.filter((i) => i.companyId === d.companyId)
   const entry = (id: string): VisitStudent => d.entries[id] ?? { internshipId: id, work: '', adapt: '', note: '', followup: '' }
   const write = (id: string, k: 'work' | 'adapt' | 'note' | 'followup', v: string) => set({ entries: { ...d.entries, [id]: { ...entry(id), [k]: v } } })
-  const drop = (url: string) => { URL.revokeObjectURL(url); setPhotos(photos.filter((p) => p.url !== url)) }
+  const drop = (url: string) => setPhotos(photos.filter((p) => p.url !== url))
+  const attach = async (input: HTMLInputElement) => {
+    const files = [...(input.files ?? [])]
+    input.value = ''
+    const r = await toPhotos(files)
+    setPhotos((p) => [...p, ...r.photos.filter((x) => !p.some((y) => y.url === x.url))])
+    if (r.failed.length) setError(`읽을 수 없는 사진입니다: ${r.failed.join(', ')}`)
+  }
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!d.companyId) return setError('기업을 골라 주세요.')
     if (!d.ids.length) return setError('지도한 학생을 한 명 이상 골라 주세요.')
-    if (d.date > TODAY) return setError('방문일은 시연 기준일보다 뒤일 수 없습니다.')
+    if (d.date > TODAY) return setError('방문일은 기준일보다 뒤일 수 없습니다.')
     const early = people.find((i) => d.ids.includes(i.id) && i.start > d.date)
     if (early) return setError(`${studentOf(early.studentId).name} 학생은 이 날짜에 아직 실습을 시작하지 않았습니다.`)
     const empty = d.ids.find((id) => !entry(id).work.trim())
     if (empty) return setError(`${studentOf(people.find((i) => i.id === empty)!.studentId).name} 학생의 근무 상황을 적어 주세요.`)
-    addVisit({ companyId: d.companyId, date: d.date, teacherId: me!.id, method: d.method, interview: d.interview.trim(), students: d.ids.map(entry), photos })
+    addVisit({ companyId: d.companyId, date: d.date, teacherId: me!.name, method: d.method, interview: d.interview.trim(), students: d.ids.map(entry) }, photos)
     remove('draft')
     notify(`${d.ids.length}명의 순회지도를 기록했습니다.`)
     onDone()
@@ -74,9 +81,9 @@ export default function VisitForm({ seed, onDone }: { seed: string; onDone: () =
           <div className="mt-6"><p className="font-semibold">방문 사진</p>
             <div className="mt-2 flex flex-wrap gap-2.5">
               {photos.map((p, i) => <motion.span key={p.url} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative"><button type="button" className="block cursor-zoom-in" aria-label={`${p.name} 확대`} onClick={() => zoom(photos, i)}><img src={p.url} alt={p.name} className="h-24 w-32 rounded-xl object-cover" /></button><button type="button" aria-label={`${p.name} 삭제`} onClick={() => drop(p.url)} className="absolute top-1 right-1 grid size-8 place-items-center rounded-full bg-ink text-white"><X size={15} /></button></motion.span>)}
-              <label className="grid h-24 w-32 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-ink/25 text-[14px] text-ink-2 transition-colors hover:border-ink hover:text-ink has-focus-visible:outline-2"><input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { const f = [...(e.target.files ?? [])].filter((x) => x.type.startsWith('image/')); setPhotos((p) => [...p, ...f.map((x) => ({ name: x.name, url: URL.createObjectURL(x) }))]); e.target.value = '' }} /><span className="grid justify-items-center gap-1"><ImagePlus size={22} />사진 추가</span></label>
+              <label className="grid h-24 w-32 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-ink/25 text-[14px] text-ink-2 transition-colors hover:border-ink hover:text-ink has-focus-visible:outline-2"><input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => void attach(e.target)} /><span className="grid justify-items-center gap-1"><ImagePlus size={22} />사진 추가</span></label>
             </div>
-            <p className="mt-2 text-[13px] text-ink-2">시연판에서는 사진이 전송되거나 저장되지 않으며, 새로고침하면 사라집니다.</p>
+            <p className="mt-2 text-[13px] text-ink-2">사진은 이 브라우저에만 저장됩니다.</p>
           </div>
         </motion.div>
       )}

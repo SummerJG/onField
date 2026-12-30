@@ -1,42 +1,49 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { TODAY, demoVisits, teachers } from '../data/demo'
-import type { MemberStatus, Photo, Teacher, Visit } from '../data/types'
-import { fieldPhotos, idPhotos } from '../data/photos'
-import { load, remove, save } from './storage'
+import { teachers } from '../data/members'
+import type { Dataset, MemberStatus, Photo, Teacher, Visit } from '../data/types'
+import { TODAY, hydrate, realToday } from './derive'
+import { applyImport, type Parsed } from './importer'
+import { load, loadFiles, remove, save, saveFiles } from './storage'
 
 export type LoginResult = 'ok' | 'none' | 'pending' | 'blocked'
+export interface Photos { id: Record<string, string>; field: Record<string, Photo[]>; cover: Record<string, string>; visit: Record<string, Photo[]> }
+const noPhotos: Photos = { id: {}, field: {}, cover: {}, visit: {} }
 interface Store {
-  members: Teacher[]; me?: Teacher; visits: Visit[]; toast?: string
+  members: Teacher[]; me?: Teacher; data: Dataset; visits: Visit[]; photos: Photos; toast?: string
   login(email: string): LoginResult
   logout(): void
   signup(name: string, email: string): 'approved' | 'pending' | 'exists'
   setMember(id: string, status: MemberStatus): void
   preapprove(email: string): boolean
-  addVisit(v: Omit<Visit, 'id'>): void
+  importData(p: Parsed, overwrite: boolean, photos?: Pick<Photos, 'id' | 'field'>): void
+  clearData(): void
+  addVisit(v: Omit<Visit, 'id'>, photos: Photo[]): void
   setReport(visitId: string, internshipId: string, step: 'submit' | 'confirm'): void
-  /** 사진은 시연판에서 저장하지 않으므로 새로고침하면 처음 상태로 돌아간다. */
-  idPhoto: Record<string, string>; field: Record<string, Photo[]>; cover: Record<string, string>
   setIdPhoto(studentId: string, url: string): void
   addField(studentId: string, photos: Photo[]): void
   setCover(studentId: string, url: string): void
   notify(msg: string): void
-  reset(): void
 }
 const Ctx = createContext<Store | null>(null)
 export const useStore = () => useContext(Ctx)!
 const norm = (e: string) => e.trim().toLowerCase()
+const addPhotos = (old: Photo[] = [], more: Photo[]) => [...old, ...more.filter((p) => !old.some((o) => o.url === p.url))]
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [members, setMembers] = useState<Teacher[]>(() => load('members', teachers))
-  const [visits, setVisits] = useState<Visit[]>(() => load('visits', demoVisits))
+  const [data, setData] = useState<Dataset>(() => load('data', { bundles: [] }))
+  const [visits, setVisits] = useState<Visit[]>(() => load('visits', []))
+  const [photos, setPhotos] = useState<Photos | null>(null)
   const [meId, setMeId] = useState<string | null>(() => load<string | null>('me', null))
-  const [idPhoto, setIds] = useState(idPhotos)
-  const [field, setField] = useState(fieldPhotos)
-  const [cover, setCovers] = useState<Record<string, string>>({})
   const [toast, setToast] = useState<string>()
+  // 아래 화면들이 그려지기 전에 표를 먼저 채운다.
+  useMemo(() => hydrate(data), [data])
 
+  useEffect(() => { void loadFiles<Photos>('photos').then((p) => setPhotos((now) => now ?? p ?? noPhotos)) }, [])
   useEffect(() => save('members', members), [members])
-  useEffect(() => save('visits', visits.map((v) => ({ ...v, photos: undefined }))), [visits])
+  useEffect(() => save('data', data), [data])
+  useEffect(() => save('visits', visits), [visits])
+  useEffect(() => { if (photos) void saveFiles('photos', photos) }, [photos])
   useEffect(() => save('me', meId), [meId])
   useEffect(() => {
     if (!toast) return
@@ -46,8 +53,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Store>(() => {
     const nextId = () => `TCH-${String(Math.max(...members.map((m) => Number(m.id.slice(4)))) + 1).padStart(6, '0')}`
+    const edit = (f: (p: Photos) => Photos) => setPhotos((p) => f(p ?? noPhotos))
     return {
-      members, visits, toast,
+      members, data, visits, photos: photos ?? noPhotos, toast,
       // 승인이 취소되면 열려 있던 화면도 곧바로 닫힌다.
       me: members.find((m) => m.id === meId && m.status === '승인'),
       login(email) {
@@ -67,7 +75,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return 'approved'
         }
         if (found) return 'exists'
-        setMembers([...members, { id: nextId(), name: name.trim(), email: e, role: '교사', status: '승인 대기', requestedAt: TODAY }])
+        setMembers([...members, { id: nextId(), name: name.trim(), email: e, role: '교사', status: '승인 대기', requestedAt: realToday() }])
         return 'pending'
       },
       setMember: (id, status) => setMembers(members.map((m) => (m.id === id ? { ...m, status } : m))),
@@ -77,25 +85,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setMembers([...members, { id: nextId(), name: '', email: e, role: '교사', status: '미가입' }])
         return true
       },
-      addVisit(v) {
-        const n = Math.max(0, ...visits.map((x) => Number(x.id.slice(4)))) + 1
-        setVisits([...visits, { ...v, id: `VIS-${String(n).padStart(6, '0')}` }])
+      importData(p, overwrite, more) {
+        const next = applyImport(data, visits, p, overwrite)
+        setData(next.data); setVisits(next.visits)
+        if (more) edit((x) => ({
+          ...x,
+          // 이미 등록된 증명사진은 덮어쓰기를 골랐을 때만 바꾼다.
+          id: overwrite ? { ...x.id, ...more.id } : { ...more.id, ...x.id },
+          field: { ...x.field, ...Object.fromEntries(Object.entries(more.field).map(([k, v]) => [k, addPhotos(x.field[k], v)])) },
+        }))
+      },
+      clearData() { setData({ bundles: [] }); setVisits([]); setPhotos(noPhotos); remove('draft') },
+      addVisit(v, pics) {
+        const id = `VIS:${v.companyId}|${v.date}|${v.teacherId}|${Date.now()}`
+        setVisits([...visits, { ...v, id }])
+        if (pics.length) edit((x) => ({ ...x, visit: { ...x.visit, [id]: pics } }))
       },
       setReport: (visitId, internshipId, step) =>
         setVisits(visits.map((v) => v.id !== visitId ? v : {
           ...v, students: v.students.map((s) => s.internshipId !== internshipId ? s : { ...s, [step === 'submit' ? 'submittedAt' : 'confirmedAt']: TODAY }),
         })),
-      idPhoto, field, cover,
-      setIdPhoto: (id, url) => setIds({ ...idPhoto, [id]: url }),
-      addField: (id, photos) => setField({ ...field, [id]: [...(field[id] ?? []), ...photos] }),
-      setCover: (id, url) => setCovers({ ...cover, [id]: url }),
+      setIdPhoto: (id, url) => edit((x) => ({ ...x, id: { ...x.id, [id]: url } })),
+      addField: (id, pics) => edit((x) => ({ ...x, field: { ...x.field, [id]: addPhotos(x.field[id], pics) } })),
+      setCover: (id, url) => edit((x) => ({ ...x, cover: { ...x.cover, [id]: url } })),
       notify: setToast,
-      reset() {
-        ;['members', 'visits', 'draft'].forEach(remove)
-        setMembers(teachers); setVisits(demoVisits); setIds(idPhotos); setField(fieldPhotos); setCovers({}); setToast('시연 데이터를 처음 상태로 되돌렸습니다.')
-      },
     }
-  }, [members, visits, meId, toast, idPhoto, field, cover])
+  }, [members, data, visits, photos, meId, toast])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

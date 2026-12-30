@@ -1,15 +1,15 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect } from 'react'
-import { Building2, FileText, House, LogOut, MapPin, RefreshCw, RotateCcw, UserCheck, UsersRound, type LucideIcon } from 'lucide-react'
+import { Building2, FileText, House, LogOut, FileSpreadsheet, MapPin, RefreshCw, UserCheck, UsersRound, type LucideIcon } from 'lucide-react'
 import logo from './assets/logo.svg'
 import { LightboxProvider } from './components/Lightbox'
 import { IconTile, Sheet, type Tone } from './components/ui'
-import { TODAY, YEAR } from './data/demo'
-import { fmt, studentOf } from './lib/derive'
+import { TODAY, YEAR, findStudent, fmt, students } from './lib/derive'
 import { go, useRoute } from './lib/route'
 import { useStore } from './lib/store'
 import Auth from './pages/Auth'
 import Dashboard from './pages/Dashboard'
+import Import from './pages/Import'
 import Members from './pages/Members'
 import StudentDetail from './pages/StudentDetail'
 import Students from './pages/Students'
@@ -27,13 +27,13 @@ const later: { label: string; icon: LucideIcon; tone: Tone }[] = [
 ]
 
 export default function App() {
-  const { me, members, logout, reset, toast } = useStore()
+  const { me, members, logout, toast } = useStore()
   const route = useRoute()
   const [path, query] = route.split('--')
   const inDetail = path.startsWith('student-')
-  const detail = inDetail ? studentOf(path.slice(8)) : undefined
+  const detail = inDetail ? findStudent(path.slice(8)) : undefined
   const page = inDetail ? (query || 'students') : path
-  const items = me?.role === '관리자' ? [...nav, { id: 'members', label: '회원 승인', icon: UserCheck, tone: 'olive' as const }] : nav
+  const items = me?.role === '관리자' ? [...nav, { id: 'import', label: '학생 등록', icon: FileSpreadsheet, tone: 'olive' as const }, { id: 'members', label: '회원 승인', icon: UserCheck, tone: 'lemon' as const }] : nav
   const current = items.some((n) => n.id === page) ? page : 'dashboard'
   const pending = members.filter((m) => m.status === '승인 대기').length
 
@@ -60,16 +60,16 @@ export default function App() {
             </div>
             <div className="flex items-center gap-1 lg:mt-auto lg:border-t lg:border-line lg:pt-4">
               <div className="hidden flex-1 px-3 lg:block"><p className="font-semibold">{me.name}</p><p className="text-[13px] text-ink-2">{me.role}</p></div>
-              <button type="button" onClick={reset} title="시연 데이터 초기화" aria-label="시연 데이터 초기화" className="grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-well hover:text-ink"><RotateCcw size={18} /></button>
               <button type="button" onClick={logout} title="로그아웃" aria-label="로그아웃" className="grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-well hover:text-ink"><LogOut size={18} /></button>
             </div>
           </aside>
           <main className="min-w-0 flex-1">
-            <p className="num border-b border-line bg-white px-5 py-2.5 text-[13px] text-ink-2 md:px-9">{YEAR}학년도 · 시연 기준일 {fmt(TODAY)} · 학생, 교사, 기업은 모두 가상입니다</p>
+            <p className="num border-b border-line bg-white px-5 py-2.5 text-[13px] text-ink-2 md:px-9">{students.length ? `${YEAR}학년도 · 학생 ${students.length}명 · 기준일 ${fmt(TODAY)}` : '시연판'}</p>
             <motion.div key={current} initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}>
               {current === 'dashboard' && <Dashboard />}
               {current === 'students' && <Students />}
               {current === 'visits' && <Visits />}
+              {current === 'import' && <Import />}
               {current === 'members' && <Members />}
             </motion.div>
           </main>

@@ -1,5 +1,5 @@
-/** 시연용 가상 데이터. 실제 학생·교사·기업과 관계가 없다. 실제 정보를 이 파일에 넣지 말 것. */
-import type { Agreement, Certificate, ClassRoom, Company, Employment, Internship, Job, ReturnCase, Student, Teacher, Visit } from './types'
+/** 예시 엑셀(samples/example-students.xlsx)을 만드는 재료. 앱에는 포함되지 않는다. 모두 가상이며 실제 정보를 넣지 말 것. */
+import type { Agreement, Certificate, ClassRoom, Company, Employment, Internship, Job, ReturnCase, Student, Teacher, Visit } from '../src/data/types.ts'
 
 export const YEAR = 2026
 /** 시연 결과가 접속 날짜에 따라 달라지지 않도록 기준일을 고정한다. */
@@ -23,7 +23,7 @@ export const teachers: Teacher[] = [
   { id: 'TCH-000007', name: '문가람', email: 'garam@onfield.example', role: '교사', status: '승인 대기', requestedAt: '2026-12-30' },
 ]
 
-export const classes: ClassRoom[] = [
+export const classes: (ClassRoom & { homeroomId: string })[] = [
   ['스마트기계과', 1, 2], ['스마트기계과', 2, 3], ['경영회계과', 3, 4], ['외식조리과', 4, 5],
 ].map(([department, room, t]) => ({ id: `CLS-${pad(room as number)}`, year: YEAR, department: department as string, grade: 3, room: room as number, homeroomId: `TCH-${pad(t as number)}` }))
 
@@ -37,7 +37,7 @@ export const jobs: Job[] = [
   { id: 'JOB-000007', name: '제과·제빵', category: '식품가공' },
 ]
 
-export const companies: Company[] = ([
+export const companies: (Company & { teacherId: string })[] = ([
   ['나래별정밀', '나래구 별빛로 12', '구본해', 2],
   ['도담메카웍스', '나래구 산단길 48', '채유림', 2],
   ['늘찬전자랩', '솔바람구 기술로 7', '탁지훈', 3],
@@ -68,7 +68,7 @@ export const students: Student[] = names.map((name, i) => {
 export const internships: Internship[] = []
 export const returns: ReturnCase[] = []
 export const employments: Employment[] = []
-export const certificates: Certificate[] = []
+export const certificates: (Certificate & { issuer: string })[] = []
 
 /** 반별로 갈 수 있는 [기업, 직무] */
 const options: [number, number][][] = [
@@ -129,7 +129,7 @@ students.forEach((s, i) => {
 })
 
 /** 같은 기업·같은 시작 주의 학생이 한 부에 함께 있을 수 있다. 일부는 일부러 비워 두었다. */
-export const agreements: Agreement[] = internships.filter((_, i) => i % 9 !== 4).map((it, i) => ({
+export const agreements: (Agreement & { date: string })[] = internships.filter((_, i) => i % 9 !== 4).map((it, i) => ({
   id: `AGR-${pad(i + 1)}`, internshipIds: [it.id], fileName: `협약서_${students.find((s) => s.id === it.studentId)!.number}.pdf`, date: addDays(it.start, -5),
 }))
 
