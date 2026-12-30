@@ -16,6 +16,7 @@
     "fflate": "^0.8.4",
     "lucide-react": "^1.97.0",
     "motion": "^15.0.3",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "read-excel-file": "^9.3.33",

@@ -1,18 +1,32 @@
 import { motion } from 'motion/react'
 import { useState } from 'react'
-import { Check, Plus } from 'lucide-react'
+import { Check, FileText, Plus, Upload } from 'lucide-react'
 import { Avatar } from '../components/Avatar'
 import { FieldPhoto, useLightbox } from '../components/Lightbox'
 import { NoData } from '../components/NoData'
+import { ReportView } from '../components/ReportView'
 import { CountUp, Empty, Sheet } from '../components/ui'
 import { active, companyOf, fmtShort, internshipOf, studentOf, students, teacherName, uniq, visitsOf } from '../lib/derive'
+import { REPORT_TYPES, checkReport, reportKey } from '../lib/reports'
 import { go, useRoute } from '../lib/route'
 import { useStore } from '../lib/store'
 import VisitForm from './VisitForm'
 
 export default function Visits() {
-  const { visits, photos, me, setReport, notify } = useStore()
+  const { visits, photos, me, reports, submitReport, notify } = useStore()
   const zoom = useLightbox()
+  const admin = me!.role === '관리자'
+  const [reading, setReading] = useState<[string, string] | null>(null)
+  const readVisit = visits.find((v) => v.id === reading?.[0]), readEntry = readVisit?.students.find((s) => s.internshipId === reading?.[1])
+  const upload = (input: HTMLInputElement, visitId: string, internshipId: string, name: string) => {
+    const f = input.files?.[0]
+    input.value = ''
+    if (!f) return
+    const problem = checkReport(f)
+    if (problem) return notify(problem)
+    submitReport(visitId, internshipId, f)
+    notify(`${name} 학생의 보고서를 제출했습니다.`)
+  }
   const route = useRoute()
   const seed = route.startsWith('visits--') ? route.slice(8) : ''
   const [teacher, setTeacher] = useState(me!.role === '교사' ? me!.name : '')
@@ -27,7 +41,7 @@ export default function Visits() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[32px] leading-tight font-bold tracking-tight">순회지도</h1>
         <div className="flex flex-wrap gap-2">
-          <select id="visit-teacher" aria-label="방문 교사" className="field !w-auto" value={teacher} onChange={(e) => setTeacher(e.target.value)}><option value="">모든 교사</option>{uniq([...active.map((i) => i.visitTeacherId), ...(teacher ? [teacher] : [])]).sort().map((t) => <option key={t} value={t}>{teacherName(t)}</option>)}</select>
+          {admin && <select id="visit-teacher" aria-label="방문 교사" className="field !w-auto" value={teacher} onChange={(e) => setTeacher(e.target.value)}><option value="">모든 교사</option>{uniq(active.map((i) => i.visitTeacherId)).sort().map((t) => <option key={t} value={t}>{teacherName(t)}</option>)}</select>}
           <button type="button" className="btn-ink" onClick={() => go('visits--new')}><Plus size={18} />방문 기록 작성</button>
         </div>
       </div>
@@ -46,6 +60,7 @@ export default function Visits() {
       </section>
       <section className="card mt-4 p-5 md:p-7">
         <h2 className="text-xl font-bold">방문 기록</h2>
+        <p className="text-ink-2">{admin ? '교사가 올린 보고서를 읽을 수 있습니다. 열어 보면 읽음으로 표시됩니다.' : '작성한 보고서 서식을 올리면 관리자가 읽을 수 있습니다. PDF로 올리면 화면에서 바로 보입니다.'}</p>
         <ul className="mt-4 border-t border-ink">
           {!log.length && <li className="py-6 text-ink-2">아직 방문 기록이 없습니다.</li>}
           {log.map((v) => (
@@ -55,13 +70,15 @@ export default function Visits() {
                 {v.interview && <p className="max-w-[64ch]"><b className="mr-2">기업 면담</b>{v.interview}</p>}
                 {photos.visit[v.id]?.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{photos.visit[v.id].map((p, i) => <span key={p.url} className="w-40"><FieldPhoto photo={p} onOpen={() => zoom(photos.visit[v.id], i)} /></span>)}</div>}
                 <ul className="mt-3 grid gap-2">
-                  {v.students.map((e) => { const s = studentOf(internshipOf(e.internshipId).studentId); const own = me!.role === '관리자' || v.teacherId === me!.name; return (
+                  {v.students.map((e) => { const s = studentOf(internshipOf(e.internshipId).studentId); const own = v.teacherId === me!.name; return (
                     <li key={e.internshipId} className="flex flex-wrap items-center gap-3 rounded-2xl bg-well p-3">
                       <Avatar student={s} size={42} />
                       <div className="min-w-0 flex-1 basis-56"><a className="font-bold hover:underline" href={`#student-${s.id}--visits`}>{s.name}</a><p className="text-[14px] text-ink-2">{[e.work, e.adapt, e.note].filter(Boolean).join(' ')}</p>{e.followup && <p className="text-[14px]"><b>후속 조치</b> {e.followup}</p>}</div>
-                      {e.confirmedAt ? <span className="flex items-center gap-1.5 font-semibold text-dusk"><Check size={17} />확인 완료</span>
-                        : e.submittedAt ? (me!.role === '관리자' ? <button type="button" className="btn-line px-3" onClick={() => { setReport(v.id, e.internshipId, 'confirm'); notify(`${s.name} 학생 보고서를 확인했습니다.`) }}>보고서 확인</button> : <span className="font-semibold text-ink-2">제출함 · 확인 전</span>)
-                        : own ? <button type="button" className="btn bg-peony-soft text-rose hover:bg-peony hover:text-plum" onClick={() => { setReport(v.id, e.internshipId, 'submit'); notify(`${s.name} 학생 보고서를 제출 처리했습니다.`) }}>제출 처리</button> : <span className="font-semibold text-rose">미제출</span>}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {e.submittedAt ? <span className={`flex items-center gap-1 text-[14px] font-semibold ${e.confirmedAt ? 'text-ink-2' : 'text-rose'}`}>{e.confirmedAt && <Check size={15} />}{e.confirmedAt ? (admin ? '읽음' : '관리자가 읽음') : (admin ? '새 보고서' : '관리자 읽기 전')}</span> : !own && <span className="font-semibold text-rose">미제출</span>}
+                        {e.submittedAt && <button type="button" className={admin && !e.confirmedAt ? 'btn-ink px-3' : 'btn-line px-3'} onClick={() => setReading([v.id, e.internshipId])}><FileText size={17} />보고서 읽기</button>}
+                        {own && <label className={`btn cursor-pointer px-3 has-focus-visible:outline-2 ${e.submittedAt ? 'border border-line bg-white hover:bg-well' : 'bg-dusk text-white hover:brightness-95'}`}><Upload size={17} />{!e.submittedAt ? '서식 업로드' : reports[reportKey(v.id, e.internshipId)] ? '다시 올리기' : '서식 추가'}<input type="file" accept={REPORT_TYPES} className="sr-only" aria-label={`${s.name} 보고서 서식 업로드`} onChange={(ev) => upload(ev.target, v.id, e.internshipId, s.name)} /></label>}
+                      </div>
                     </li>
                   ) })}
                 </ul>
@@ -70,6 +87,7 @@ export default function Visits() {
           ))}
         </ul>
       </section>
+      <Sheet open={!!readEntry} onClose={() => setReading(null)} label="순회지도 보고서">{readVisit && readEntry && <ReportView key={reading!.join()} visit={readVisit} entry={readEntry} />}</Sheet>
       <Sheet open={!!seed} onClose={() => go('visits')} label="방문 기록 작성"><VisitForm seed={seed === 'new' ? '' : seed} onDone={() => go('visits')} /></Sheet>
     </div>
   )

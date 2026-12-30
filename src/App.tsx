@@ -4,7 +4,7 @@ import { Building2, FileText, House, LogOut, FileSpreadsheet, MapPin, RefreshCw,
 import logo from './assets/logo.svg'
 import { LightboxProvider } from './components/Lightbox'
 import { IconTile, Sheet, type Tone } from './components/ui'
-import { TODAY, YEAR, findStudent, fmt, students } from './lib/derive'
+import { TODAY, YEAR, canSeeStudent, findStudent, fmt, students } from './lib/derive'
 import { go, useRoute } from './lib/route'
 import { useStore } from './lib/store'
 import Auth from './pages/Auth'
@@ -31,7 +31,8 @@ export default function App() {
   const route = useRoute()
   const [path, query] = route.split('--')
   const inDetail = path.startsWith('student-')
-  const detail = inDetail ? findStudent(path.slice(8)) : undefined
+  const found = inDetail ? findStudent(path.slice(8)) : undefined
+  const detail = me && found && canSeeStudent(me, found.id) ? found : undefined
   const page = inDetail ? (query || 'students') : path
   const items = me?.role === '관리자' ? [...nav, { id: 'import', label: '학생 등록', icon: FileSpreadsheet, tone: 'olive' as const }, { id: 'members', label: '회원 관리', icon: UserCheck, tone: 'lemon' as const }] : nav
   const current = items.some((n) => n.id === page) ? page : 'dashboard'
@@ -64,7 +65,7 @@ export default function App() {
             </div>
           </aside>
           <main className="min-w-0 flex-1">
-            <p className="num border-b border-line bg-white px-5 py-2.5 text-[13px] text-ink-2 md:px-9">{students.length ? `${YEAR}학년도 · 학생 ${students.length}명 · 기준일 ${fmt(TODAY)}` : '시연판'}</p>
+            <p className="num border-b border-line bg-white px-5 py-2.5 text-[13px] text-ink-2 md:px-9">{students.length ? `${YEAR}학년도 · ${me.role === '교사' ? `담당 학생 ${students.filter((x) => canSeeStudent(me, x.id)).length}` : `학생 ${students.length}`}명 · 기준일 ${fmt(TODAY)}` : '시연판'}</p>
             <motion.div key={current} initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}>
               {!ready ? <p role="status" className="px-5 py-24 text-center text-ink-2">학생 자료를 불러오는 중입니다</p> : <>
               {current === 'dashboard' && <Dashboard />}

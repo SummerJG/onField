@@ -6,8 +6,8 @@ import school from '../assets/school.webp'
 import { Avatar } from '../components/Avatar'
 import { NoData } from '../components/NoData'
 import { CountUp, Donut, IconTile, Progress, Wave } from '../components/ui'
-import type { Internship } from '../data/types'
-import { TODAY, active, agreementOf, companies, companyOf, cumulative, daysBetween, groupBy, internshipOf, internships, jobOf, returns, statusOf, studentOf, teacherName, uniq, visitsOf } from '../lib/derive'
+import type { Internship, VisitStudent } from '../data/types'
+import { TODAY, active as everyActive, agreementOf, canSee, companies, companyOf, daysBetween, groupBy, internshipOf, internships as everyInternship, jobOf, returns, statusOf, studentOf, teacherName, uniq, visitsOf } from '../lib/derive'
 import { go } from '../lib/route'
 import { useStore } from '../lib/store'
 
@@ -22,29 +22,32 @@ const Face = ({ it, size = 40, ring }: { it: Internship; size?: number; ring?: b
 
 export default function Dashboard() {
   const { visits, me, data } = useStore()
-  const [teacher, setTeacher] = useState(me!.role === '교사' ? me!.name : '')
+  const own = me!.role === '교사'
+  const [teacher, setTeacher] = useState('')
+  const see = canSee(me!)
+  const active = everyActive.filter(see), internships = everyInternship.filter(see)
   const [open, setOpen] = useState<string | null>(null)
-  const done = useMemo(() => new Set(active.filter((i) => visitsOf(i, visits).length).map((i) => i.id)), [visits, data])
+  const done = useMemo(() => new Set(active.filter((i) => visitsOf(i, visits).length).map((i) => i.id)), [visits, data, me])
   const board = [...groupBy(active, (i) => i.companyId)].sort((a, b) => b[1].length - a[1].length)
   const waiting = active.filter((i) => !done.has(i.id))
   const stats = ([
     { s: '복교', icon: RefreshCw, tone: 'rose', wave: 'text-peony-soft' },
     { s: '실습 종료', icon: Flag, tone: 'lemon', wave: 'text-lemon-soft' },
     { s: '취업 전환', icon: BriefcaseBusiness, tone: 'olive', wave: 'text-olive-soft' },
-  ] as const).map((x) => ({ ...x, people: cumulative(x.s) }))
+  ] as const).map((x) => ({ ...x, people: new Set(internships.filter((i) => statusOf(i) === x.s).map((i) => i.studentId)).size }))
 
-  const mine = (list: Internship[]) => list.filter((i) => !teacher || i.visitTeacherId === teacher || i.teacherId === teacher)
-  const unsent = visits.flatMap((v) => v.students.filter((s) => !s.submittedAt).map((s) => internshipOf(s.internshipId)))
-  const todo = [
+  const mine = (list: Internship[]) => list.filter((i) => see(i) && (!teacher || i.visitTeacherId === teacher || i.teacherId === teacher))
+  const reports = (f: (s: VisitStudent) => boolean) => visits.filter((v) => !own || v.teacherId === me!.name).flatMap((v) => v.students.filter(f).map((s) => internshipOf(s.internshipId)))
+  const todo: { id: string; title: string; why: string; list: Internship[]; to?: (i: Internship) => string }[] = [
+    ...(own ? [] : [{ id: 'read', title: '읽지 않은 보고서', why: '교사가 새로 제출했습니다', list: uniq(mine(reports((s) => !!s.submittedAt && !s.confirmedAt))), to: () => 'visits' }]),
     { id: 'end', title: '종료 확인 필요', why: '예정 종료일이 지났습니다', list: mine(active.filter((i) => i.plannedEnd < TODAY)) },
     { id: 'soon', title: '2주 안에 실습 종료', why: '취업 전환 여부를 확인하세요', list: mine(active.filter((i) => { const d = daysBetween(TODAY, i.plannedEnd); return d >= 0 && d <= 14 })) },
-    { id: 'visit', title: '순회지도 전', why: '방문 기록이 아직 없습니다', list: mine(waiting) },
-    { id: 'report', title: '보고서 미제출', why: '방문은 마쳤고 제출만 남았습니다', list: uniq(mine(unsent)) },
+    { id: 'visit', title: '순회지도 전', why: '방문 기록이 아직 없습니다', list: mine(waiting), to: (i: Internship) => `visits--${i.studentId}` },
+    { id: 'report', title: '보고서 미제출', why: own ? '서식 파일을 올려 주세요' : '방문은 마쳤고 제출만 남았습니다', list: uniq(mine(reports((s) => !s.submittedAt))), to: () => 'visits' },
     { id: 'doc', title: '복교 서류 누락', why: '받지 못한 서류가 있습니다', list: mine(returns.filter((r) => r.docs.some((d) => !d.done)).map((r) => internshipOf(r.internshipId))) },
     { id: 'agr', title: '협약서 없음', why: '아직 올린 파일이 없습니다', list: mine(active.filter((i) => !agreementOf(i))) },
   ].filter((t) => t.list.length)
   const visitors = uniq(active.map((i) => i.visitTeacherId)).sort()
-  const options = uniq([...visitors, ...(teacher ? [teacher] : [])]).sort()
 
   return (
     <>
@@ -59,7 +62,7 @@ export default function Dashboard() {
           <div className="card relative col-span-3 min-h-[212px] overflow-hidden p-6 xl:col-span-1">
             <Wave className="text-dusk-soft" />
             <img src={pair} alt="" className="absolute right-3 bottom-0 w-[46%] max-w-[230px]" />
-            <div className="relative flex items-center gap-3"><IconTile icon={UsersRound} size={44} /><h1 className="text-lg font-bold">지금 현장실습생</h1></div>
+            <div className="relative flex items-center gap-3"><IconTile icon={UsersRound} size={44} /><h1 className="text-lg font-bold">{own ? '내 담당 현장실습생' : '지금 현장실습생'}</h1></div>
             <p className="relative mt-3 text-[clamp(80px,9vw,104px)] leading-none"><span className="big"><CountUp value={new Set(active.map((i) => i.studentId)).size} /></span><span className="ml-1 text-2xl font-bold">명</span></p>
           </div>
           {stats.map(({ s, people, icon, tone, wave }) => (
@@ -67,7 +70,7 @@ export default function Dashboard() {
               <Wave className={wave} />
               <div className="relative flex flex-wrap items-center gap-2.5"><IconTile icon={icon} tone={tone} size={40} /><h2 className="font-bold">{s}</h2></div>
               <p className="relative mt-3"><span className="big text-4xl md:text-5xl"><CountUp value={people} /></span><span className="ml-0.5 font-bold">명</span></p>
-              <p className="relative text-[13px] text-ink-2">학년도 누적</p>
+              <p className="relative text-[13px] text-ink-2">{own ? '담당 학생 누적' : '학년도 누적'}</p>
             </div>
           ))}
         </section>}
@@ -76,10 +79,10 @@ export default function Dashboard() {
       {data.bundles.length > 0 && <div className="mx-auto grid max-w-[1312px] gap-4 px-5 py-4 md:px-9 xl:grid-cols-[1.15fr_1fr]">
         <section className="card p-5 md:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-2xl font-bold tracking-tight">오늘 할 일</h2>
-            <select id="dash-teacher" aria-label="담당교사" className="field !w-auto" value={teacher} onChange={(e) => setTeacher(e.target.value)}>
-              <option value="">모든 교사</option>{options.map((t) => <option key={t} value={t}>{teacherName(t)}</option>)}
-            </select>
+            <h2 className="text-2xl font-bold tracking-tight">{own ? '내 업무' : '오늘 할 일'}</h2>
+            {!own && <select id="dash-teacher" aria-label="담당교사" className="field !w-auto" value={teacher} onChange={(e) => setTeacher(e.target.value)}>
+              <option value="">모든 교사</option>{visitors.map((t) => <option key={t} value={t}>{teacherName(t)}</option>)}
+            </select>}
           </div>
           {todo.length === 0 && <p className="mt-4 rounded-2xl bg-well p-6">남은 일이 없습니다.</p>}
           <ul className="mt-4 border-t border-ink">
@@ -93,7 +96,7 @@ export default function Dashboard() {
                 {open === t.id && (
                   <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="grid gap-1 pb-4 pl-0 sm:grid-cols-2 sm:pl-14">
                     {t.list.map((i) => { const s = studentOf(i.studentId); return (
-                      <a key={i.id} href={`#student-${s.id}--dashboard`} className="flex min-h-12 items-center gap-3 rounded-xl px-2 py-1 hover:bg-well"><Avatar student={s} size={36} /><span><b className="block leading-tight">{s.name}</b><span className="text-[13px] text-ink-2">{companyOf(i.companyId).name}</span></span></a>
+                      <a key={i.id} href={`#${t.to ? t.to(i) : `student-${s.id}--dashboard`}`} className="flex min-h-12 items-center gap-3 rounded-xl px-2 py-1 hover:bg-well"><Avatar student={s} size={36} /><span><b className="block leading-tight">{s.name}</b><span className="text-[13px] text-ink-2">{companyOf(i.companyId).name}</span></span></a>
                     ) })}
                   </motion.div>
                 )}
@@ -131,7 +134,7 @@ export default function Dashboard() {
             <table className="num w-full text-left">
               <thead><tr className="border-b border-ink text-[14px]"><th className="py-2.5 pr-3 font-semibold">기업</th><th className="pr-3 font-semibold max-sm:hidden">참여 직무</th><th className="px-2 text-right font-semibold">실습 중</th><th className="px-2 text-right font-semibold">복교</th><th className="pl-2 text-right font-semibold">취업 전환</th></tr></thead>
               <tbody>
-                {companies.map((c) => { const l = internships.filter((i) => i.companyId === c.id), n = (s: string) => l.filter((i) => statusOf(i) === s).length; return (
+                {companies.filter((c) => !own || internships.some((i) => i.companyId === c.id)).map((c) => { const l = internships.filter((i) => i.companyId === c.id), n = (s: string) => l.filter((i) => statusOf(i) === s).length; return (
                   <tr key={c.id} className="border-b border-line"><td className="py-3 pr-3 font-semibold">{c.name}</td><td className="pr-3 text-ink-2 max-sm:hidden">{uniq(l.map((i) => jobOf(i.jobId).name)).join(', ')}</td><td className="px-2 text-right font-semibold">{n('실습 중')}</td><td className="px-2 text-right">{n('복교')}</td><td className="pl-2 text-right">{n('취업 전환')}</td></tr>
                 ) })}
               </tbody>

@@ -5,7 +5,7 @@ import { parseSheets, type Parsed, type Sheet } from './importer'
 
 type Saver = { save(f: { filename: string; data: Blob }): Promise<unknown> }
 /** claude.ai 미리보기 안에서는 브라우저의 내려받기가 막혀 있어 미리보기가 제공하는 방법을 쓴다. */
-async function saveBlob(name: string, blob: Blob) {
+export async function saveBlob(name: string, blob: Blob) {
   const host = (window as unknown as { claude?: { use(n: string): Promise<Saver | null> } }).claude
   if (host) {
     const d = await host.use('downloads')

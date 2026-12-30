@@ -2,7 +2,7 @@
  * 저장된 학생 묶음을 화면에서 쓰기 좋은 표로 펼치고 상태를 계산한다. 규칙: docs/02-database.md 6장
  * 아래 let 값들은 StoreProvider가 자료가 바뀔 때마다 hydrate로 다시 채운다.
  */
-import type { Agreement, Certificate, ClassRoom, Company, Dataset, Employment, Internship, InternshipStatus, Job, ReturnCase, Student, Visit } from '../data/types'
+import type { Agreement, Certificate, ClassRoom, Company, Dataset, Employment, Internship, InternshipStatus, Job, ReturnCase, Student, Teacher, Visit } from '../data/types'
 import { statusFrom } from './importer'
 
 export const AGREEMENT_LABEL = '현장실습 협약서'
@@ -62,6 +62,10 @@ export const internshipsOf = (studentId: string) => internships.filter((i) => i.
 export const cumulative = (s: InternshipStatus) => new Set(internships.filter((i) => statusOf(i) === s).map((i) => i.studentId)).size
 /** 완료 기준(시연 기본값): 실습 기간 중 1회 이상 */
 export const visitsOf = (it: Internship, visits: Visit[]) => visits.filter((v) => v.students.some((s) => s.internshipId === it.id))
+
+/** 교사는 담당하거나 순회지도하는 학생만, 관리자는 모두 본다. */
+export const canSee = (me: Teacher) => (it: Internship) => me.role === '관리자' || it.teacherId === me.name || it.visitTeacherId === me.name
+export const canSeeStudent = (me: Teacher, studentId: string) => me.role === '관리자' || internshipsOf(studentId).some(canSee(me))
 
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5)
 export const fmt = (d: string) => { const [y, m, day] = d.split('-').map(Number); return `${y}. ${m}. ${day}.` }

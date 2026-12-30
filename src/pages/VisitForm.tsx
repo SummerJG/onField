@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { ImagePlus, X } from 'lucide-react'
+import { FileText, ImagePlus, Upload, X } from 'lucide-react'
 import { Avatar } from '../components/Avatar'
 import { useLightbox } from '../components/Lightbox'
 import type { Photo, VisitStudent } from '../data/types'
 import { toPhotos } from '../lib/files'
 import { TODAY, active, companyOf, studentOf, teacherName, uniq } from '../lib/derive'
+import { REPORT_TYPES, checkReport } from '../lib/reports'
 import { load, remove, save } from '../lib/storage'
 import { useStore } from '../lib/store'
 
@@ -22,6 +23,7 @@ export default function VisitForm({ seed, onDone }: { seed: string; onDone: () =
   const restored = saved?.owner === me!.id && saved.ids.every((x) => allowed.some((i) => i.id === x)) ? saved : undefined
   const [d, setD] = useState<Draft>(restored ?? { owner: me!.id, companyId: first?.companyId ?? '', ids: first ? [first.id] : [], date: TODAY, method: methods[0], interview: '', entries: {} })
   const [photos, setPhotos] = useState<Photo[]>([])
+  const [report, setReport] = useState<File>()
   const [error, setError] = useState('')
   const set = (p: Partial<Draft>) => { setD((x) => ({ ...x, ...p })); setError('') }
   useEffect(() => { if (!seed && d.companyId) save('draft', d) }, [d, seed])
@@ -45,11 +47,11 @@ export default function VisitForm({ seed, onDone }: { seed: string; onDone: () =
     if (d.date > TODAY) return setError('방문일은 기준일보다 뒤일 수 없습니다.')
     const early = people.find((i) => d.ids.includes(i.id) && i.start > d.date)
     if (early) return setError(`${studentOf(early.studentId).name} 학생은 이 날짜에 아직 실습을 시작하지 않았습니다.`)
-    const empty = d.ids.find((id) => !entry(id).work.trim())
-    if (empty) return setError(`${studentOf(people.find((i) => i.id === empty)!.studentId).name} 학생의 근무 상황을 적어 주세요.`)
-    addVisit({ companyId: d.companyId, date: d.date, teacherId: me!.name, method: d.method, interview: d.interview.trim(), students: d.ids.map(entry) }, photos)
+    const empty = report ? undefined : d.ids.find((id) => !entry(id).work.trim())
+    if (empty) return setError(`${studentOf(people.find((i) => i.id === empty)!.studentId).name} 학생의 근무 상황을 적거나 보고서 서식을 올려 주세요.`)
+    addVisit({ companyId: d.companyId, date: d.date, teacherId: me!.name, method: d.method, interview: d.interview.trim(), students: d.ids.map(entry) }, photos, report)
     remove('draft')
-    notify(`${d.ids.length}명의 순회지도를 기록했습니다.`)
+    notify(`${d.ids.length}명의 순회지도를 기록${report ? '하고 보고서를 제출' : ''}했습니다.`)
     onDone()
   }
 
@@ -69,12 +71,16 @@ export default function VisitForm({ seed, onDone }: { seed: string; onDone: () =
               <label key={i.id} className={`flex min-h-14 cursor-pointer items-center gap-2.5 rounded-2xl border-2 py-1.5 pr-4 pl-2 font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${on ? 'border-dusk bg-dusk-soft' : 'border-transparent bg-well'}`}><input type="checkbox" className="sr-only" checked={on} onChange={() => set({ ids: on ? d.ids.filter((x) => x !== i.id) : [...d.ids, i.id] })} /><Avatar student={s} size={40} /><span>{s.name}<span className="block text-[13px] leading-tight font-normal text-ink-2">{teacherName(i.visitTeacherId)}</span></span></label>
             ) })}</div>
           </fieldset>
+          <div className="mt-6"><p className="font-semibold">보고서 서식</p>
+            {report ? <p className="mt-2 flex items-center gap-2 rounded-xl bg-dusk-soft py-1.5 pr-1.5 pl-4"><FileText size={18} className="shrink-0 text-dusk" /><span className="min-w-0 flex-1 font-medium break-all">{report.name}</span><button type="button" aria-label="서식 빼기" className="grid size-11 place-items-center rounded-lg hover:bg-white" onClick={() => setReport(undefined)}><X size={17} /></button></p>
+              : <label className="btn-line mt-2 cursor-pointer has-focus-visible:outline-2"><Upload size={17} />서식 업로드<input id="visit-report" type="file" accept={REPORT_TYPES} className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; const p = checkReport(f); if (p) setError(p); else { setReport(f); setError('') } }} /></label>}
+            <p className="mt-1.5 text-[14px] text-ink-2">작성한 서식이 있으면 올려 주세요. 아래 내용을 적지 않아도 제출됩니다. 나중에 올려도 됩니다.</p></div>
           <label className="mt-6 block font-semibold">기업 면담 내용<textarea id="visit-interview" rows={3} className="field mt-1.5 font-normal" value={d.interview} onChange={(e) => set({ interview: e.target.value })} placeholder="학생 모두에게 공통으로 기록됩니다" /></label>
           <AnimatePresence initial={false}>
             {d.ids.map((id) => { const it = people.find((i) => i.id === id); if (!it) return null; const s = studentOf(it.studentId), e = entry(id); return (
               <motion.section key={id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-4 rounded-2xl bg-well p-4">
                 <h3 className="flex items-center gap-2.5 text-lg font-bold"><Avatar student={s} size={34} />{s.name}</h3>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">{([['work', '근무 상황 (필수)'], ['adapt', '적응 현황'], ['note', '특이사항'], ['followup', '후속 조치']] as const).map(([k, label]) => <label key={k} className="text-[14px] font-semibold">{label}<textarea id={`${k}-${id}`} rows={2} className="field mt-1 font-normal" value={e[k]} onChange={(ev) => write(id, k, ev.target.value)} /></label>)}</div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">{([['work', report ? '근무 상황' : '근무 상황 (필수)'], ['adapt', '적응 현황'], ['note', '특이사항'], ['followup', '후속 조치']] as const).map(([k, label]) => <label key={k} className="text-[14px] font-semibold">{label}<textarea id={`${k}-${id}`} rows={2} className="field mt-1 font-normal" value={e[k]} onChange={(ev) => write(id, k, ev.target.value)} /></label>)}</div>
               </motion.section>
             ) })}
           </AnimatePresence>
