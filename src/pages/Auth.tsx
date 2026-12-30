@@ -74,7 +74,7 @@ export default function Auth() {
                 </button>
               ))}
             </div>
-            <p className="mt-4 text-[13px] text-ink-2">처음에는 학생이 비어 있습니다. 관리자로 들어가 예시 파일을 불러와 보세요. 가입 정보는 이 브라우저에만 저장되며, 이메일 소유 여부는 확인하지 않습니다.</p>
+            <p className="mt-4 text-[13px] text-ink-2">예시 학생 48명은 모두 가상입니다. 가입 정보는 이 브라우저에만 저장되며, 이메일 소유 여부는 확인하지 않습니다.</p>
           </div>
         </div>
       </section>

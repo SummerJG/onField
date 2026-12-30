@@ -1,9 +1,23 @@
-import type { Photo } from '../data/types'
+import type { Bundle, Photo } from '../data/types'
 import { STUDENT_SHEET, VISIT_SHEET, columns, guideSheet, sheetOf, visitColumns, type Row } from './columns'
-import type { Sheet } from './importer'
+import { realToday } from './derive'
+import { parseSheets, type Parsed, type Sheet } from './importer'
 
-/** claude.ai 미리보기 안에서는 파일 내려받기가 막혀 있다. */
-export const canDownload = import.meta.env.MODE !== 'single'
+type Saver = { save(f: { filename: string; data: Blob }): Promise<unknown> }
+/** claude.ai 미리보기 안에서는 브라우저의 내려받기가 막혀 있어 미리보기가 제공하는 방법을 쓴다. */
+async function saveBlob(name: string, blob: Blob) {
+  const host = (window as unknown as { claude?: { use(n: string): Promise<Saver | null> } }).claude
+  if (host) {
+    const d = await host.use('downloads')
+    if (!d) throw new Error('downloads unavailable')
+    await d.save({ filename: name, data: blob })
+    return
+  }
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob); a.download = name
+  document.body.append(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+}
 
 export type Opened = { books: { name: string; sheets: Sheet[] }[]; images: File[]; problems: { where: string; text: string }[] }
 /** 확장자가 없거나 바뀐 파일도 있어서 이름 대신 내용으로 종류를 판단한다. zip은 풀어서 안의 파일을 읽는다. */
@@ -33,7 +47,8 @@ export async function openFiles(files: File[]): Promise<Opened> {
 }
 export async function saveWorkbook(name: string, students: Row[], visits: Row[], today = '') {
   const { default: write } = await import('write-excel-file/browser')
-  await write([sheetOf(STUDENT_SHEET, columns, students), sheetOf(VISIT_SHEET, visitColumns, visits), guideSheet(today)] as never, { fontFamily: '맑은 고딕', fontSize: 10 } as never).toFile(name)
+  const blob = await write([sheetOf(STUDENT_SHEET, columns, students), sheetOf(VISIT_SHEET, visitColumns, visits), guideSheet(today)] as never, { fontFamily: '맑은 고딕', fontSize: 10 } as never).toBlob()
+  await saveBlob(name, blob)
 }
 
 const MAX = 1000
@@ -65,4 +80,26 @@ export async function sampleFiles(): Promise<File[]> {
     const bytes = Uint8Array.from(atob(body), (c) => c.charCodeAt(0))
     return new File([bytes], path.split('/').pop()!, { type: /data:([^;]+)/.exec(head)?.[1] })
   }))
+}
+
+export interface Pics { id: Record<string, string>; field: Record<string, Photo[]> }
+/** 올린 파일을 읽어 학생 자료와 사진으로 바꾼다. 첫 방문의 자동 적용과 학생 등록 화면이 함께 쓴다. */
+export async function readImport(files: File[], known: Bundle[]): Promise<{ p: Parsed; pics: Pics; n: number; unreadable: boolean }> {
+  const { books, images, problems } = await openFiles(files)
+  const p: Parsed = books.length ? parseSheets(books.flatMap((b) => b.sheets), realToday(), known) : { bundles: [], visits: [], errors: [], warnings: [] }
+  p.errors.push(...problems)
+  const pics: Pics = { id: {}, field: {} }
+  let n = 0
+  // 사진은 파일 이름의 학번으로 학생을 찾는다. 같은 학번이 여러 학년도에 있으면 최근 학년도로 연결한다.
+  const byNumber = new Map([...known, ...p.bundles].sort((a, b) => a.student.year - b.student.year).map((b) => [b.student.number, b.student.id]))
+  for (const f of images) {
+    const m = /^(\d+)(?:[\s_-]+(.+))?\.\w+$/.exec(f.name.normalize('NFC')), id = m && byNumber.get(m[1])
+    if (!id) { p.warnings.push({ where: f.name, text: '파일 이름의 학번과 맞는 학생이 없습니다.' }); continue }
+    try {
+      const photo = await toPhoto(f, m[2] ?? '증명사진')
+      if (m[2]) (pics.field[id] ??= []).push(photo); else pics.id[id] = photo.url
+      n++
+    } catch { p.errors.push({ where: f.name, text: '사진을 읽을 수 없습니다. JPG나 PNG로 바꿔 주세요.' }) }
+  }
+  return { p, pics, n, unreadable: !books.length && !images.length }
 }

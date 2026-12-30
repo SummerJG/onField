@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "build:single": "tsc --noEmit && vite build --mode single --outDir dist-single",
     "preview": "vite preview",
-    "sample": "node --experimental-strip-types --no-warnings scripts/make-sample.ts"
+    "sample": "node --experimental-strip-types --no-warnings scripts/make-sample.ts",
+    "password": "node --experimental-strip-types --no-warnings scripts/set-password.ts"
   },
   "dependencies": {
     "@fontsource/poppins": "^6.0.0",

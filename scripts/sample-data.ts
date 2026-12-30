@@ -109,11 +109,13 @@ const comeBack = (it: Internship, date: string, c: number, again: boolean) =>
 
 students.forEach((s, i) => {
   const c = Math.floor(i / 12), n = i % 12
-  if (n <= 5) add(i, n, addDays('2026-10-05', n * 7 + c * 2), n === 0 ? 84 - c * 2 : n === 1 ? 88 : 110)
+  // 취업 전환 12명은 복교 8명보다 50% 많다.
+  const hired = n === 5 || n === 9 || (n === 8 && c === 1) || (n === 10 && c !== 1)
+  if (n <= 4) add(i, n, addDays('2026-10-05', n * 7 + c * 2), n === 0 ? 84 - c * 2 : n === 1 ? 88 : 110)
   else if (n === 6) { const it = add(i, n, '2026-09-28', 90); it.days = 28 + c; comeBack(it, addDays('2026-11-09', c * 9), c, false) }
   else if (n === 7) { const it = add(i, 0, '2026-09-14', 90); it.days = 22 + c; comeBack(it, addDays('2026-10-15', c), c, true); add(i, 1, addDays('2026-11-16', c * 2), 90) }
-  else if (n === 8) add(i, n, '2026-09-07', 92, addDays('2026-12-04', c))
-  else if (n === 9 || (n === 10 && c !== 1)) {
+  else if (n === 8 && !hired) add(i, n, '2026-09-07', 92, addDays('2026-12-04', c))
+  else if (hired) {
     const end = addDays('2026-12-01', c * 3 + n)
     const it = add(i, n, '2026-09-14', 90, end)
     employments.push({ id: `EMP-${pad(employments.length + 1)}`, studentId: s.id, companyId: it.companyId, jobId: it.jobId, date: addDays(end, 1), type: '정규직', internshipId: it.id })

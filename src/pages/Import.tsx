@@ -1,16 +1,16 @@
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CircleAlert, Download, FileSpreadsheet, ImagePlus, Sparkles, Trash2, UserPlus } from 'lucide-react'
+import { DownloadStudents } from '../components/DownloadStudents'
 import { Badge, IconTile } from '../components/ui'
-import type { Photo } from '../data/types'
 import { STUDENT_SHEET, columns } from '../lib/columns'
 import { TODAY, fmt, realToday } from '../lib/derive'
-import { canDownload, openFiles, sampleFiles, saveWorkbook, toPhoto } from '../lib/files'
+import { type Pics, readImport, sampleFiles, saveWorkbook } from '../lib/files'
 import { compare, parseSheets, statusFrom, type Cell, type Issue, type Kind, type Parsed } from '../lib/importer'
 import { go } from '../lib/route'
 import { useStore } from '../lib/store'
 
-interface Preview extends Parsed { title: string; kinds: Record<string, Kind>; photoCount: number; pics: { id: Record<string, string>; field: Record<string, Photo[]> } }
+interface Preview extends Parsed { title: string; kinds: Record<string, Kind>; photoCount: number; pics: Pics }
 const kindTone: Record<Kind, string> = { 신규: 'bg-dusk text-white', 변경: 'bg-lemon text-ink', 동일: 'bg-[#e6e8ec] text-thunder' }
 const basic = ['year', 'number', 'name', 'gender', 'department', 'grade', 'room', 'special', 'certs']
 const work = ['company', 'job', 'teacher', 'visitTeacher', 'start', 'plannedEnd', 'actualEnd', 'returnDate', 'returnReason', 'hireDate', 'agreement', 'note']
@@ -37,23 +37,8 @@ export default function Import() {
     if (!files.length) return
     setBusy(true); setError(''); setView(null)
     try {
-      const { books, images, problems } = await openFiles(files)
-      if (!books.length && !images.length) { setError(problems.map((x) => `${x.where}: ${x.text}`).join('\n')); setBusy(false); return }
-      const p: Parsed = books.length ? parseSheets(books.flatMap((b) => b.sheets), realToday(), data.bundles) : { bundles: [], visits: [], errors: [], warnings: [] }
-      p.errors.push(...problems)
-      // 사진은 파일 이름의 학번으로 학생을 찾는다. 같은 학번이 여러 학년도에 있으면 최근 학년도로 연결한다.
-      const byNumber = new Map([...data.bundles, ...p.bundles].sort((a, b) => a.student.year - b.student.year).map((b) => [b.student.number, b.student.id]))
-      const pics: Preview['pics'] = { id: {}, field: {} }
-      let n = 0
-      for (const f of images) {
-        const m = /^(\d+)(?:[\s_-]+(.+))?\.\w+$/.exec(f.name.normalize('NFC')), id = m && byNumber.get(m[1])
-        if (!id) { p.warnings.push({ where: f.name, text: '파일 이름의 학번과 맞는 학생이 없습니다.' }); continue }
-        try {
-          const photo = await toPhoto(f, m[2] ?? '증명사진')
-          if (m[2]) (pics.field[id] ??= []).push(photo); else pics.id[id] = photo.url
-          n++
-        } catch { p.errors.push({ where: f.name, text: '사진을 읽을 수 없습니다. JPG나 PNG로 바꿔 주세요.' }) }
-      }
+      const { p, pics, n, unreadable } = await readImport(files, data.bundles)
+      if (unreadable) { setError(p.errors.map((x) => `${x.where}: ${x.text}`).join('\n')); setBusy(false); return }
       show(files.length === 1 ? files[0].name : `${files[0].name} 외 ${files.length - 1}개`, p, pics, n)
     } catch (e) { setError(`파일을 처리하지 못했습니다. (${e instanceof Error ? e.message : '알 수 없는 오류'})`) }
     setBusy(false)
@@ -110,7 +95,7 @@ export default function Import() {
     <div className="mx-auto max-w-[1312px] px-5 py-7 md:px-9">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h1 className="text-[32px] leading-tight font-bold tracking-tight">학생 등록</h1><p className="mt-1 text-ink-2">{data.bundles.length ? `현재 학생 ${data.bundles.length}명, 기준일 ${fmt(TODAY)}` : '아직 등록된 학생이 없습니다. 엑셀을 올리면 모든 화면에 반영됩니다.'}</p></div>
-        {canDownload && <button type="button" className="btn-line" onClick={() => void saveWorkbook('onfield_빈양식.xlsx', [], [])}><Download size={18} />빈 양식 받기</button>}
+        <div className="flex flex-wrap gap-2"><button type="button" className="btn-line" onClick={() => void saveWorkbook('onfield_빈양식.xlsx', [], []).catch(() => notify('파일을 내려받지 못했습니다.'))}><Download size={18} />빈 양식 받기</button><DownloadStudents bundles={data.bundles} /></div>
       </div>
 
       <section className="mt-6 grid gap-4 xl:grid-cols-[1.5fr_1fr]">
@@ -122,7 +107,7 @@ export default function Import() {
           <input id="import-files" type="file" multiple disabled={busy} className="sr-only" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void take(f) }} />
         </label>
         <div className="grid gap-4">
-          <div className="card p-5"><div className="flex items-center gap-3"><IconTile icon={Sparkles} tone="lemon" /><h2 className="font-bold">예시로 체험하기</h2></div><p className="mt-2 text-ink-2">가상 학생 48명의 엑셀과 사진 9장을 불러옵니다. 적용하기 전에 내용을 볼 수 있습니다.</p><button type="button" className="btn-ink mt-3 w-full" disabled={busy} onClick={() => { setBusy(true); void sampleFiles().then(take).catch(() => { setBusy(false); setError('예시 파일을 불러오지 못했습니다.') }) }}>예시 파일 불러오기</button></div>
+          <div className="card p-5"><div className="flex items-center gap-3"><IconTile icon={Sparkles} tone="lemon" /><h2 className="font-bold">예시 파일</h2></div><p className="mt-2 text-ink-2">가상 학생 48명의 엑셀과 사진 9장이 처음 접속할 때 자동으로 적용됩니다. 비웠다면 다시 불러올 수 있습니다.</p><button type="button" className="btn-ink mt-3 w-full" disabled={busy} onClick={() => { setBusy(true); void sampleFiles().then(take).catch(() => { setBusy(false); setError('예시 파일을 불러오지 못했습니다.') }) }}>예시 파일 불러오기</button></div>
           <div className="card p-5"><div className="flex items-center gap-3"><IconTile icon={ImagePlus} /><h2 className="font-bold">사진 파일 이름</h2></div><p className="num mt-2 text-ink-2"><b className="text-ink">30101.jpg</b> 증명사진<br /><b className="text-ink">30101_전표입력.jpg</b> 현장실습 사진</p></div>
         </div>
       </section>

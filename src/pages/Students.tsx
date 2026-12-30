@@ -1,13 +1,12 @@
 import { motion } from 'motion/react'
 import { useMemo, useState } from 'react'
-import { Download, LayoutGrid, List, Search, SlidersHorizontal } from 'lucide-react'
+import { LayoutGrid, List, Search, SlidersHorizontal } from 'lucide-react'
 import { Avatar } from '../components/Avatar'
+import { DownloadStudents } from '../components/DownloadStudents'
 import { NoData } from '../components/NoData'
 import { Badge, Empty } from '../components/ui'
-import { canDownload, saveWorkbook } from '../lib/files'
-import { toRows, visitRows } from '../lib/importer'
 import { useStore } from '../lib/store'
-import { TODAY, classOf, companyOf, groupBy, jobOf, rows, teacherName, uniq, type Row } from '../lib/derive'
+import { classOf, companyOf, groupBy, jobOf, rows, teacherName, uniq, type Row } from '../lib/derive'
 
 const room = (r: Row) => `${classOf(r.student.classId).room}반`
 const company = (r: Row) => (r.latest ? companyOf(r.latest.companyId).name : '')
@@ -21,7 +20,7 @@ const filters: [string, (r: Row) => string][] = [
 const tally = (list: Row[], f: (r: Row) => string) => [...groupBy(list.filter(f), f)].sort((a, b) => a[0].localeCompare(b[0], 'ko')).map(([k, v]) => `${k} ${v.length}명`).join(', ')
 
 export default function Students() {
-  const { data, visits } = useStore()
+  const { data } = useStore()
   const [view, setView] = useState('전체')
   const [q, setQ] = useState('')
   const [pick, setPick] = useState<Record<string, string>>({})
@@ -34,7 +33,7 @@ export default function Students() {
     return (!t || [r.student.name, r.student.number, company(r)].some((x) => x.toLowerCase().includes(t))) && filters.every(([k, f]) => !pick[k] || f(r) === pick[k])
   }), [q, pick, data])
   const groups = [...groupBy(list, views[view])].sort((a, b) => (a[0] ? 0 : 1) - (b[0] ? 0 : 1) || a[0].localeCompare(b[0], 'ko'))
-  const save = () => { const ids = new Set(list.map((r) => r.student.id)), b = data.bundles.filter((x) => ids.has(x.student.id)); void saveWorkbook(`onfield_학생명단_${TODAY}.xlsx`, toRows(b, TODAY), visitRows(visits, b), TODAY) }
+  const shown = useMemo(() => { const ids = new Set(list.map((r) => r.student.id)); return data.bundles.filter((b) => ids.has(b.student.id)) }, [list, data])
   const clear = () => { setPick({}); setQ('') }
 
   if (!rows.length) return <div className="mx-auto max-w-[1312px] px-5 py-7 md:px-9"><h1 className="mb-6 text-[32px] leading-tight font-bold tracking-tight">학생</h1><NoData /></div>
@@ -50,7 +49,7 @@ export default function Students() {
         </div>
         <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="btn-line ml-auto"><SlidersHorizontal size={17} />필터{count > 0 && <span className="num rounded-full bg-dusk px-2 text-[13px] text-white">{count}</span>}</button>
         <button type="button" onClick={() => setTable(!table)} className="btn-line" aria-label={table ? '카드로 보기' : '표로 보기'}>{table ? <LayoutGrid size={18} /> : <List size={18} />}<span className="max-sm:hidden">{table ? '카드' : '표'}</span></button>
-        {canDownload && <button type="button" onClick={save} disabled={!list.length} className="btn-line" aria-label="엑셀로 받기"><Download size={18} /><span className="max-sm:hidden">엑셀</span></button>}
+        <DownloadStudents bundles={shown} />
       </div>
       {more && (
         <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="mt-3 grid grid-cols-2 gap-3 card p-4 md:grid-cols-4">

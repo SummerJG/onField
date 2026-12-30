@@ -27,7 +27,7 @@ const later: { label: string; icon: LucideIcon; tone: Tone }[] = [
 ]
 
 export default function App() {
-  const { me, members, logout, toast } = useStore()
+  const { me, members, logout, ready, toast } = useStore()
   const route = useRoute()
   const [path, query] = route.split('--')
   const inDetail = path.startsWith('student-')
@@ -66,11 +66,13 @@ export default function App() {
           <main className="min-w-0 flex-1">
             <p className="num border-b border-line bg-white px-5 py-2.5 text-[13px] text-ink-2 md:px-9">{students.length ? `${YEAR}학년도 · 학생 ${students.length}명 · 기준일 ${fmt(TODAY)}` : '시연판'}</p>
             <motion.div key={current} initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}>
+              {!ready ? <p role="status" className="px-5 py-24 text-center text-ink-2">학생 자료를 불러오는 중입니다</p> : <>
               {current === 'dashboard' && <Dashboard />}
               {current === 'students' && <Students />}
               {current === 'visits' && <Visits />}
               {current === 'import' && <Import />}
               {current === 'members' && <Members />}
+              </>}
             </motion.div>
           </main>
           <Sheet side open={!!detail} onClose={() => go(current)} label={detail ? `${detail.name} 학생 상세` : '학생 상세'}>
