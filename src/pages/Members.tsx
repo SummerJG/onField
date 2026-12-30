@@ -25,7 +25,7 @@ export default function Members() {
       <ul className="grid gap-3 md:grid-cols-2">
         <AnimatePresence mode="popLayout">
           {pending.map((m) => (
-            <motion.li layout key={m.id} exit={{ opacity: 0, scale: 0.96 }} className="flex flex-wrap items-center gap-3 rounded-2xl bg-flag-soft p-4">
+            <motion.li layout key={m.id} exit={{ opacity: 0, scale: 0.96 }} className="flex flex-wrap items-center gap-3 rounded-2xl bg-peony-soft p-4">
               <div className="min-w-0 flex-1 basis-40"><p className="font-bold">{m.name}</p><p className="text-ink-2">{m.email}</p>{m.requestedAt && <p className="num text-[13px] text-ink-2">{fmtShort(m.requestedAt)} 신청</p>}</div>
               <button type="button" className="btn-line" onClick={() => { setMember(m.id, '거절'); notify(`${m.name} 선생님의 신청을 거절했습니다.`) }}><X size={17} />거절</button>
               <button type="button" className="btn-ink" onClick={() => { setMember(m.id, '승인'); notify(`${m.name} 선생님을 승인했습니다.`) }}><Check size={17} />승인</button>
@@ -37,14 +37,14 @@ export default function Members() {
         <label className="text-lg font-bold" htmlFor="pre-email">이메일 미리 승인</label>
         <p className="text-ink-2">등록해 두면 가입하자마자 로그인할 수 있습니다.</p>
         <div className="mt-3 flex gap-2"><input id="pre-email" type="email" required className="field" value={email} onChange={(e) => { setEmail(e.target.value); setError('') }} placeholder="name@school.kr" /><button className="btn-ink shrink-0">등록</button></div>
-        {error && <p role="alert" className="mt-2 text-flag-deep">{error}</p>}
+        {error && <p role="alert" className="mt-2 text-rose">{error}</p>}
       </form>
       <h2 className="mt-10 mb-2 text-lg font-bold">전체 회원</h2>
-      <ul className="border-t border-ink">
+      <ul className="card px-5">
         {rest.map((m) => (
-          <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line py-3">
+          <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line py-3 last:border-0">
             <span className="w-24 font-semibold">{m.name || '가입 전'}</span><span className="min-w-0 flex-1 basis-44 text-ink-2">{m.email}</span>
-            <span className="w-14">{m.role}</span><span className={`w-16 font-semibold ${m.status === '승인' ? 'text-sky-deep' : 'text-flag-deep'}`}>{m.status}</span>
+            <span className="w-14">{m.role}</span><span className={`w-16 font-semibold ${m.status === '승인' ? 'text-dusk' : 'text-rose'}`}>{m.status}</span>
             <span className="w-28 text-right">{m.id !== me!.id && m.status !== '미가입' && <button type="button" className="btn-line px-3" onClick={() => setMember(m.id, m.status === '승인' ? '중지' : '승인')}>{m.status === '승인' ? '사용 중지' : '승인'}</button>}</span>
           </li>
         ))}

@@ -18,10 +18,11 @@ export interface Employment { id: string; studentId: string; companyId: string; 
 export interface Certificate { id: string; studentId: string; name: string; issuer: string; date: string }
 export interface Agreement { id: string; internshipIds: string[]; fileName: string; date: string }
 export interface VisitStudent { internshipId: string; work: string; adapt: string; note: string; followup: string; submittedAt?: string; confirmedAt?: string }
+export interface Photo { name: string; url: string }
 export interface Visit {
   id: string; companyId: string; date: string; teacherId: string; method: string; interview: string
   students: VisitStudent[]
   /** 시연판에서는 메모리에만 있고 저장되지 않는다. */
-  photos?: { name: string; url: string }[]
+  photos?: Photo[]
 }
 export type InternshipStatus = '실습 예정' | '실습 중' | '실습 종료' | '취업 전환' | '복교'

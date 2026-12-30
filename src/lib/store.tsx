@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { TODAY, demoVisits, teachers } from '../data/demo'
-import type { MemberStatus, Teacher, Visit } from '../data/types'
+import type { MemberStatus, Photo, Teacher, Visit } from '../data/types'
+import { fieldPhotos, idPhotos } from '../data/photos'
 import { load, remove, save } from './storage'
 
 export type LoginResult = 'ok' | 'none' | 'pending' | 'blocked'
@@ -13,6 +14,11 @@ interface Store {
   preapprove(email: string): boolean
   addVisit(v: Omit<Visit, 'id'>): void
   setReport(visitId: string, internshipId: string, step: 'submit' | 'confirm'): void
+  /** 사진은 시연판에서 저장하지 않으므로 새로고침하면 처음 상태로 돌아간다. */
+  idPhoto: Record<string, string>; field: Record<string, Photo[]>; cover: Record<string, string>
+  setIdPhoto(studentId: string, url: string): void
+  addField(studentId: string, photos: Photo[]): void
+  setCover(studentId: string, url: string): void
   notify(msg: string): void
   reset(): void
 }
@@ -24,6 +30,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [members, setMembers] = useState<Teacher[]>(() => load('members', teachers))
   const [visits, setVisits] = useState<Visit[]>(() => load('visits', demoVisits))
   const [meId, setMeId] = useState<string | null>(() => load<string | null>('me', null))
+  const [idPhoto, setIds] = useState(idPhotos)
+  const [field, setField] = useState(fieldPhotos)
+  const [cover, setCovers] = useState<Record<string, string>>({})
   const [toast, setToast] = useState<string>()
 
   useEffect(() => save('members', members), [members])
@@ -76,13 +85,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setVisits(visits.map((v) => v.id !== visitId ? v : {
           ...v, students: v.students.map((s) => s.internshipId !== internshipId ? s : { ...s, [step === 'submit' ? 'submittedAt' : 'confirmedAt']: TODAY }),
         })),
+      idPhoto, field, cover,
+      setIdPhoto: (id, url) => setIds({ ...idPhoto, [id]: url }),
+      addField: (id, photos) => setField({ ...field, [id]: [...(field[id] ?? []), ...photos] }),
+      setCover: (id, url) => setCovers({ ...cover, [id]: url }),
       notify: setToast,
       reset() {
         ;['members', 'visits', 'draft'].forEach(remove)
-        setMembers(teachers); setVisits(demoVisits); setToast('시연 데이터를 처음 상태로 되돌렸습니다.')
+        setMembers(teachers); setVisits(demoVisits); setIds(idPhotos); setField(fieldPhotos); setCovers({}); setToast('시연 데이터를 처음 상태로 되돌렸습니다.')
       },
     }
-  }, [members, visits, meId, toast])
+  }, [members, visits, meId, toast, idPhoto, field, cover])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

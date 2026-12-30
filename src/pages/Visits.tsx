@@ -2,6 +2,7 @@ import { motion } from 'motion/react'
 import { useState } from 'react'
 import { Check, Plus } from 'lucide-react'
 import { Avatar } from '../components/Avatar'
+import { FieldPhoto, useLightbox } from '../components/Lightbox'
 import { CountUp, Empty, Sheet } from '../components/ui'
 import { active, companyOf, fmtShort, internshipOf, studentOf, teacherName, uniq, visitsOf } from '../lib/derive'
 import { go, useRoute } from '../lib/route'
@@ -10,6 +11,7 @@ import VisitForm from './VisitForm'
 
 export default function Visits() {
   const { visits, me, setReport, notify } = useStore()
+  const zoom = useLightbox()
   const route = useRoute()
   const seed = route.startsWith('visits--') ? route.slice(8) : ''
   const [teacher, setTeacher] = useState(me!.role === '교사' ? me!.id : '')
@@ -27,10 +29,10 @@ export default function Visits() {
           <button type="button" className="btn-ink" onClick={() => go('visits--new')}><Plus size={18} />방문 기록 작성</button>
         </div>
       </div>
-      <dl className="mt-6 grid grid-cols-2 gap-y-5 rounded-3xl bg-sky px-6 py-6 sm:grid-cols-4">
-        {[['지도 대상', target.length], ['지도 완료', target.length - waiting.length], ['지도 전', waiting.length], ['보고서 미제출', unsent]].map(([k, v]) => <div key={k}><dt className="font-medium">{k}</dt><dd className="text-5xl font-extrabold tracking-tight"><CountUp value={v as number} /></dd></div>)}
+      <dl className="mt-6 grid grid-cols-2 gap-y-5 card px-6 py-6 sm:grid-cols-4">
+        {[['지도 대상', target.length], ['지도 완료', target.length - waiting.length], ['지도 전', waiting.length], ['보고서 미제출', unsent]].map(([k, v]) => <div key={k}><dt className="font-medium">{k}</dt><dd className="big text-5xl text-dusk"><CountUp value={v as number} /></dd></div>)}
       </dl>
-      <section className="mt-10">
+      <section className="card mt-4 p-5 md:p-7">
         <h2 className="text-xl font-bold">아직 방문하지 않은 학생</h2>
         {waiting.length ? (
           <ul className="mt-4 grid gap-x-8 sm:grid-cols-2 xl:grid-cols-3">
@@ -40,7 +42,7 @@ export default function Visits() {
           </ul>
         ) : <div className="mt-4"><Empty title="모든 학생의 순회지도를 마쳤습니다" /></div>}
       </section>
-      <section className="mt-12">
+      <section className="card mt-4 p-5 md:p-7">
         <h2 className="text-xl font-bold">방문 기록</h2>
         <ul className="mt-4 border-t border-ink">
           {log.map((v) => (
@@ -48,15 +50,15 @@ export default function Visits() {
               <div><p className="num text-2xl font-bold tracking-tight">{fmtShort(v.date)}</p><p className="font-semibold">{companyOf(v.companyId).name}</p><p className="text-[14px] text-ink-2">{teacherName(v.teacherId)} · {v.method}</p></div>
               <div>
                 {v.interview && <p className="max-w-[64ch]"><b className="mr-2">기업 면담</b>{v.interview}</p>}
-                {v.photos && v.photos.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{v.photos.map((p) => <span key={p.url} className="overflow-hidden rounded-xl"><img src={p.url} alt={p.name} className="h-24 w-32 object-cover transition-transform duration-300 hover:scale-105" /></span>)}</div>}
+                {v.photos && v.photos.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{v.photos.map((p, i) => <span key={p.url} className="w-40"><FieldPhoto photo={p} onOpen={() => zoom(v.photos!, i)} /></span>)}</div>}
                 <ul className="mt-3 grid gap-2">
                   {v.students.map((e) => { const s = studentOf(internshipOf(e.internshipId).studentId); const own = me!.role === '관리자' || v.teacherId === me!.id; return (
                     <li key={e.internshipId} className="flex flex-wrap items-center gap-3 rounded-2xl bg-well p-3">
                       <Avatar student={s} size={42} />
                       <div className="min-w-0 flex-1 basis-56"><a className="font-bold hover:underline" href={`#student-${s.id}--visits`}>{s.name}</a><p className="text-[14px] text-ink-2">{[e.work, e.adapt, e.note].filter(Boolean).join(' ')}</p>{e.followup && <p className="text-[14px]"><b>후속 조치</b> {e.followup}</p>}</div>
-                      {e.confirmedAt ? <span className="flex items-center gap-1.5 font-semibold text-sky-deep"><Check size={17} />확인 완료</span>
+                      {e.confirmedAt ? <span className="flex items-center gap-1.5 font-semibold text-dusk"><Check size={17} />확인 완료</span>
                         : e.submittedAt ? (me!.role === '관리자' ? <button type="button" className="btn-line px-3" onClick={() => { setReport(v.id, e.internshipId, 'confirm'); notify(`${s.name} 학생 보고서를 확인했습니다.`) }}>보고서 확인</button> : <span className="font-semibold text-ink-2">제출함 · 확인 전</span>)
-                        : own ? <button type="button" className="btn bg-flag text-ink hover:bg-[#ff8d3b]" onClick={() => { setReport(v.id, e.internshipId, 'submit'); notify(`${s.name} 학생 보고서를 제출 처리했습니다.`) }}>제출 처리</button> : <span className="font-semibold text-flag-deep">미제출</span>}
+                        : own ? <button type="button" className="btn bg-peony-soft text-rose hover:bg-peony hover:text-plum" onClick={() => { setReport(v.id, e.internshipId, 'submit'); notify(`${s.name} 학생 보고서를 제출 처리했습니다.`) }}>제출 처리</button> : <span className="font-semibold text-rose">미제출</span>}
                     </li>
                   ) })}
                 </ul>

@@ -1,19 +1,44 @@
 import { animate, AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { X, type LucideIcon } from 'lucide-react'
 import type { Row } from '../lib/derive'
 
-const tone: Record<Row['status'], string> = {
-  '실습 중': 'bg-sky-soft text-sky-deep',
-  '실습 예정': 'border border-sky/60 bg-white text-sky-deep',
-  '실습 종료': 'bg-[#e9ecef] text-ink-2',
-  '취업 전환': 'bg-ink text-white',
-  복교: 'bg-flag-soft text-flag-deep',
-  '실습 전': 'border border-line bg-white text-ink-2',
+const tone: Record<Row['status'], [string, string]> = {
+  '실습 중': ['bg-dusk text-white', 'bg-white'],
+  '실습 예정': ['bg-dusk-soft text-dusk', 'bg-dusk'],
+  '실습 종료': ['bg-[#e6e8ec] text-thunder', 'bg-thunder'],
+  '취업 전환': ['bg-olive-deep text-white', 'bg-white'],
+  복교: ['bg-peony text-plum', 'bg-rose'],
+  '실습 전': ['border border-line bg-white text-ink-2', 'bg-powder'],
 }
 export const Badge = ({ status }: { status: Row['status'] }) => (
-  <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[13px] font-semibold whitespace-nowrap ${tone[status]}`}>{status}</span>
+  <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-semibold whitespace-nowrap ${tone[status][0]}`}><i className={`size-1.5 rounded-full ${tone[status][1]}`} />{status}</span>
 )
+
+export type Tone = 'blue' | 'rose' | 'olive' | 'lemon'
+export const tones: Record<Tone, string> = {
+  blue: 'bg-dusk-soft text-dusk', rose: 'bg-peony-soft text-rose', olive: 'bg-olive-soft text-olive-deep', lemon: 'bg-lemon-soft text-[#7a5a12]',
+}
+/** 선과 옅은 채움을 함께 쓰는 아이콘 타일 */
+export const IconTile = ({ icon: Icon, tone: t = 'blue', size = 40 }: { icon: LucideIcon; tone?: Tone; size?: number }) => (
+  <span className={`grid shrink-0 place-items-center rounded-[28%] ${tones[t]}`} style={{ width: size, height: size }}><Icon size={size * 0.52} fill="currentColor" fillOpacity={0.22} strokeWidth={2.1} /></span>
+)
+
+export const Wave = ({ className }: { className: string }) => (
+  <svg viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true" className={`pointer-events-none absolute inset-x-0 bottom-0 h-[46%] w-full ${className}`}><path d="M0 62C90 20 170 84 262 48 320 26 360 10 400 6v84H0Z" fill="currentColor" /></svg>
+)
+
+export function Donut({ value }: { value: number }) {
+  return (
+    <div className="relative size-36 shrink-0">
+      <svg viewBox="0 0 100 100" className="size-full -rotate-90" role="img" aria-label={`진행률 ${Math.round(value * 100)}%`}>
+        <circle cx="50" cy="50" r="41" fill="none" stroke="#e6e8ec" strokeWidth="13" />
+        {value > 0 && <motion.circle cx="50" cy="50" r="41" fill="none" stroke="#3957a3" strokeWidth="13" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: value }} transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }} />}
+      </svg>
+      <span className="big absolute inset-0 grid place-items-center text-3xl"><span><CountUp value={Math.round(value * 100)} />%</span></span>
+    </div>
+  )
+}
 
 export function CountUp({ value }: { value: number }) {
   const still = useReducedMotion()
@@ -29,8 +54,8 @@ export function CountUp({ value }: { value: number }) {
 
 export function Progress({ value, label }: { value: number; label: string }) {
   return (
-    <div className="h-2.5 overflow-hidden rounded-r-[4px] bg-[#e9ecef]" role="img" aria-label={label}>
-      <motion.div className="h-full rounded-r-[4px] bg-sky" initial={{ width: 0 }} animate={{ width: `${value * 100}%` }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }} />
+    <div className="h-2.5 overflow-hidden rounded-full bg-[#e6e8ec]" role="img" aria-label={label}>
+      <motion.div className="h-full rounded-full bg-dusk" initial={{ width: 0 }} animate={{ width: `${value * 100}%` }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }} />
     </div>
   )
 }

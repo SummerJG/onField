@@ -1,8 +1,10 @@
 import { motion } from 'motion/react'
 import { useMemo, useState } from 'react'
-import { ArrowRight, ChevronDown } from 'lucide-react'
+import { ArrowRight, BriefcaseBusiness, ChevronDown, Flag, RefreshCw, UsersRound } from 'lucide-react'
+import pair from '../assets/pair.webp'
+import school from '../assets/school.webp'
 import { Avatar } from '../components/Avatar'
-import { CountUp, Progress } from '../components/ui'
+import { CountUp, Donut, IconTile, Progress, Wave } from '../components/ui'
 import { TODAY, companies, internships, returns } from '../data/demo'
 import type { Internship } from '../data/types'
 import { active, agreementOf, companyOf, cumulative, daysBetween, groupBy, internshipOf, jobOf, statusOf, studentOf, teacherName, uniq, visitsOf } from '../lib/derive'
@@ -25,7 +27,11 @@ export default function Dashboard() {
   const done = useMemo(() => new Set(active.filter((i) => visitsOf(i, visits).length).map((i) => i.id)), [visits])
   const board = [...groupBy(active, (i) => i.companyId)].sort((a, b) => b[1].length - a[1].length)
   const waiting = active.filter((i) => !done.has(i.id))
-  const stats = (['복교', '실습 종료', '취업 전환'] as const).map((s) => ({ s, ...cumulative(s) }))
+  const stats = ([
+    { s: '복교', icon: RefreshCw, tone: 'rose', wave: 'text-peony-soft' },
+    { s: '실습 종료', icon: Flag, tone: 'lemon', wave: 'text-lemon-soft' },
+    { s: '취업 전환', icon: BriefcaseBusiness, tone: 'olive', wave: 'text-olive-soft' },
+  ] as const).map((x) => ({ ...x, ...cumulative(x.s) }))
 
   const mine = (list: Internship[]) => list.filter((i) => !teacher || i.visitTeacherId === teacher || i.teacherId === teacher)
   const unsent = visits.flatMap((v) => v.students.filter((s) => !s.submittedAt).map((s) => internshipOf(s.internshipId)))
@@ -41,35 +47,32 @@ export default function Dashboard() {
 
   return (
     <>
-      <section className="bg-sky px-5 py-8 md:px-9 md:py-10">
-        <div className="mx-auto grid max-w-[1240px] gap-9 xl:grid-cols-[300px_1fr]">
-          <div className="flex flex-col justify-between gap-7">
-            <div>
-              <h1 className="text-lg font-bold">지금 현장에 있는 학생</h1>
-              <p className="text-[clamp(96px,13vw,152px)] leading-[0.95] font-extrabold tracking-[-0.05em]"><CountUp value={new Set(active.map((i) => i.studentId)).size} /><span className="ml-1 text-3xl tracking-normal">명</span></p>
+      <div className="mx-auto max-w-[1312px] px-5 pt-6 md:px-9">
+        <section className="card relative overflow-hidden px-6 py-5 max-md:pb-20 md:py-7">
+          <img src={school} alt="" className="absolute right-0 bottom-0 w-[380px] max-w-none max-md:-right-10 md:w-[46%] md:max-w-[520px]" />
+          <p className="relative text-ink-2">{me!.name} 선생님, 안녕하세요</p>
+          <p className="relative mt-0.5 text-[clamp(20px,2.200vw,27px)] leading-snug font-bold tracking-tight">시선은 하나님에게로,<br />도전은 세계로!</p>
+        </section>
+        <section className="mt-4 grid grid-cols-3 gap-3 md:gap-4 xl:grid-cols-[1.750fr_1fr_1fr_1fr]" aria-label="학생 현황">
+          <div className="card relative col-span-3 min-h-[212px] overflow-hidden p-6 xl:col-span-1">
+            <Wave className="text-dusk-soft" />
+            <img src={pair} alt="" className="absolute right-3 bottom-0 w-[46%] max-w-[230px]" />
+            <div className="relative flex items-center gap-3"><IconTile icon={UsersRound} size={44} /><h1 className="text-lg font-bold">지금 현장실습생</h1></div>
+            <p className="relative mt-3 text-[clamp(80px,9vw,104px)] leading-none"><span className="big"><CountUp value={new Set(active.map((i) => i.studentId)).size} /></span><span className="ml-1 text-2xl font-bold">명</span></p>
+          </div>
+          {stats.map(({ s, people, icon, tone, wave }) => (
+            <div key={s} className="card relative min-h-[150px] overflow-hidden p-4 md:p-6">
+              <Wave className={wave} />
+              <div className="relative flex flex-wrap items-center gap-2.5"><IconTile icon={icon} tone={tone} size={40} /><h2 className="font-bold">{s}</h2></div>
+              <p className="relative mt-3"><span className="big text-4xl md:text-5xl"><CountUp value={people} /></span><span className="ml-0.5 font-bold">명</span></p>
+              <p className="relative text-[13px] text-ink-2">학년도 누적</p>
             </div>
-            <dl className="grid grid-cols-3 gap-4 border-t border-ink/25 pt-4">
-              {stats.map(({ s, people }) => <div key={s}><dt className="text-[14px] font-medium">{s}</dt><dd className="text-3xl font-bold"><CountUp value={people} /></dd></div>)}
-              <p className="col-span-3 text-[13px]">위 세 항목은 이번 학년도 누적 학생 수입니다.</p>
-            </dl>
-          </div>
-          <div>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><h2 className="font-bold">어디에서 누가 일하고 있나</h2><p className="flex items-center gap-2 text-[14px]"><span className="size-4 rounded-[5px] border-[3px] border-flag bg-white" />순회지도 전</p></div>
-            <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-              {board.map(([id, list], n) => (
-                <motion.li key={id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: n * 0.04, duration: 0.35 }} className="rounded-2xl bg-white p-4">
-                  <div className="flex items-baseline justify-between gap-2"><h3 className="font-bold">{companyOf(id).name}</h3><span className="num shrink-0 font-semibold">{list.length}명</span></div>
-                  <p className="text-[13px] text-ink-2">{uniq(list.map((i) => jobOf(i.jobId).name)).join(', ')}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">{list.map((i) => <Face key={i.id} it={i} ring={!done.has(i.id)} />)}</div>
-                </motion.li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
+          ))}
+        </section>
+      </div>
 
-      <div className="mx-auto grid max-w-[1312px] gap-x-14 gap-y-12 px-5 py-10 md:px-9 xl:grid-cols-[1.15fr_1fr]">
-        <section>
+      <div className="mx-auto grid max-w-[1312px] gap-4 px-5 py-4 md:px-9 xl:grid-cols-[1.15fr_1fr]">
+        <section className="card p-5 md:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-2xl font-bold tracking-tight">오늘 할 일</h2>
             <select id="dash-teacher" aria-label="담당교사" className="field !w-auto" value={teacher} onChange={(e) => setTeacher(e.target.value)}>
@@ -81,7 +84,7 @@ export default function Dashboard() {
             {todo.map((t) => (
               <li key={t.id} className="border-b border-line">
                 <button type="button" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)} className="group flex w-full items-center gap-4 py-3.5 text-left">
-                  <span className={`num w-10 shrink-0 text-3xl font-bold ${t.id === 'end' ? 'text-flag-deep' : ''}`}>{t.list.length}</span>
+                  <span className={`big w-10 shrink-0 text-3xl ${t.id === 'end' ? 'text-rose' : ''}`}>{t.list.length}</span>
                   <span className="flex-1"><b className="block">{t.title}</b><span className="text-[14px] text-ink-2">{t.why}</span></span>
                   <ChevronDown size={20} className={`shrink-0 text-ink-2 transition-transform ${open === t.id ? 'rotate-180' : 'group-hover:translate-y-0.5'}`} />
                 </button>
@@ -97,9 +100,9 @@ export default function Dashboard() {
           </ul>
         </section>
 
-        <section>
+        <section className="card p-5 md:p-7">
           <div className="flex items-center justify-between"><h2 className="text-2xl font-bold tracking-tight">순회지도</h2><button type="button" onClick={() => go('visits')} className="flex min-h-11 items-center gap-1.5 font-semibold hover:underline">기록 보기<ArrowRight size={17} /></button></div>
-          <p className="mt-3 flex items-baseline gap-2"><span className="text-5xl font-extrabold tracking-tight"><CountUp value={active.length ? Math.round((done.size / active.length) * 100) : 0} />%</span><span className="num text-ink-2">대상 {active.length}명 가운데 {done.size}명 완료</span></p>
+          <div className="mt-4 flex items-center gap-6"><Donut value={active.length ? done.size / active.length : 0} /><p><b className="text-lg">대상 {active.length}명 가운데<br />{done.size}명 완료</b><span className="mt-1 block text-ink-2">남은 학생 {waiting.length}명</span></p></div>
           <ul className="mt-6 grid gap-5">
             {visitors.map((t) => { const all = active.filter((i) => i.visitTeacherId === t), d = all.filter((i) => done.has(i.id)).length; return (
               <li key={t}><div className="mb-1.5 flex justify-between gap-3"><span className="font-semibold">{teacherName(t)}</span><span className="num text-ink-2">{all.length}명 중 {d}명</span></div><Progress value={d / all.length} label={`${teacherName(t)} 선생님 ${all.length}명 중 ${d}명 완료`} /></li>
@@ -107,7 +110,20 @@ export default function Dashboard() {
           </ul>
         </section>
 
-        <section className="xl:col-span-2">
+        <section className="card p-5 md:p-7 xl:col-span-2">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><h2 className="text-2xl font-bold tracking-tight">어디에서 누가 일하고 있나</h2><p className="flex items-center gap-2 text-[14px]"><span className="size-4 rounded-[5px] border-[3px] border-rose bg-white" />순회지도 전</p></div>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {board.map(([id, list]) => (
+              <li key={id} className="rounded-2xl bg-well p-4">
+                <div className="flex items-baseline justify-between gap-2"><h3 className="font-bold">{companyOf(id).name}</h3><span className="num shrink-0 font-semibold">{list.length}명</span></div>
+                <p className="text-[13px] text-ink-2">{uniq(list.map((i) => jobOf(i.jobId).name)).join(', ')}</p>
+                <div className="mt-3 flex flex-wrap gap-2.5">{list.map((i) => <Face key={i.id} it={i} ring={!done.has(i.id)} />)}</div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="card p-5 md:p-7 xl:col-span-2">
           <h2 className="text-2xl font-bold tracking-tight">기업 현황</h2>
           <div className="mt-4 overflow-x-auto">
             <table className="num w-full text-left">

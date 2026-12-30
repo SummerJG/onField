@@ -4,6 +4,7 @@
 
 - 기획안: [docs/01-planning.md](docs/01-planning.md)
 - 데이터베이스 설계: [docs/02-database.md](docs/02-database.md)
+- 디자인 기준: [docs/03-design.md](docs/03-design.md)
 
 ## 실행
 

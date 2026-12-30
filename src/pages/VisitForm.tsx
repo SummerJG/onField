@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ImagePlus, X } from 'lucide-react'
 import { Avatar } from '../components/Avatar'
+import { useLightbox } from '../components/Lightbox'
 import { TODAY } from '../data/demo'
 import type { VisitStudent } from '../data/types'
 import { active, companyOf, studentOf, teacherName, uniq } from '../lib/derive'
@@ -14,6 +15,7 @@ interface Draft { owner: string; companyId: string; ids: string[]; date: string;
 
 export default function VisitForm({ seed, onDone }: { seed: string; onDone: () => void }) {
   const { me, addVisit, notify } = useStore()
+  const zoom = useLightbox()
   const allowed = active.filter((i) => me!.role === '관리자' || [i.visitTeacherId, i.teacherId].includes(me!.id))
   const first = allowed.find((i) => i.studentId === seed)
   const saved = seed ? undefined : load<Draft | undefined>('draft', undefined)
@@ -57,7 +59,7 @@ export default function VisitForm({ seed, onDone }: { seed: string; onDone: () =
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
           <fieldset className="mt-6"><legend className="font-semibold">지도한 학생</legend>
             <div className="mt-2 flex flex-wrap gap-2">{people.map((i) => { const s = studentOf(i.studentId), on = d.ids.includes(i.id); return (
-              <label key={i.id} className={`flex min-h-14 cursor-pointer items-center gap-2.5 rounded-2xl border-2 py-1.5 pr-4 pl-2 font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${on ? 'border-ink bg-sky-soft' : 'border-transparent bg-well'}`}><input type="checkbox" className="sr-only" checked={on} onChange={() => set({ ids: on ? d.ids.filter((x) => x !== i.id) : [...d.ids, i.id] })} /><Avatar student={s} size={40} /><span>{s.name}<span className="block text-[13px] leading-tight font-normal text-ink-2">{teacherName(i.visitTeacherId)}</span></span></label>
+              <label key={i.id} className={`flex min-h-14 cursor-pointer items-center gap-2.5 rounded-2xl border-2 py-1.5 pr-4 pl-2 font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${on ? 'border-dusk bg-dusk-soft' : 'border-transparent bg-well'}`}><input type="checkbox" className="sr-only" checked={on} onChange={() => set({ ids: on ? d.ids.filter((x) => x !== i.id) : [...d.ids, i.id] })} /><Avatar student={s} size={40} /><span>{s.name}<span className="block text-[13px] leading-tight font-normal text-ink-2">{teacherName(i.visitTeacherId)}</span></span></label>
             ) })}</div>
           </fieldset>
           <label className="mt-6 block font-semibold">기업 면담 내용<textarea id="visit-interview" rows={3} className="field mt-1.5 font-normal" value={d.interview} onChange={(e) => set({ interview: e.target.value })} placeholder="학생 모두에게 공통으로 기록됩니다" /></label>
@@ -71,7 +73,7 @@ export default function VisitForm({ seed, onDone }: { seed: string; onDone: () =
           </AnimatePresence>
           <div className="mt-6"><p className="font-semibold">방문 사진</p>
             <div className="mt-2 flex flex-wrap gap-2.5">
-              {photos.map((p) => <motion.span key={p.url} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative"><img src={p.url} alt={p.name} className="h-24 w-32 rounded-xl object-cover" /><button type="button" aria-label={`${p.name} 삭제`} onClick={() => drop(p.url)} className="absolute top-1 right-1 grid size-8 place-items-center rounded-full bg-ink text-white"><X size={15} /></button></motion.span>)}
+              {photos.map((p, i) => <motion.span key={p.url} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative"><button type="button" className="block cursor-zoom-in" aria-label={`${p.name} 확대`} onClick={() => zoom(photos, i)}><img src={p.url} alt={p.name} className="h-24 w-32 rounded-xl object-cover" /></button><button type="button" aria-label={`${p.name} 삭제`} onClick={() => drop(p.url)} className="absolute top-1 right-1 grid size-8 place-items-center rounded-full bg-ink text-white"><X size={15} /></button></motion.span>)}
               <label className="grid h-24 w-32 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-ink/25 text-[14px] text-ink-2 transition-colors hover:border-ink hover:text-ink has-focus-visible:outline-2"><input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { const f = [...(e.target.files ?? [])].filter((x) => x.type.startsWith('image/')); setPhotos((p) => [...p, ...f.map((x) => ({ name: x.name, url: URL.createObjectURL(x) }))]); e.target.value = '' }} /><span className="grid justify-items-center gap-1"><ImagePlus size={22} />사진 추가</span></label>
             </div>
             <p className="mt-2 text-[13px] text-ink-2">시연판에서는 사진이 전송되거나 저장되지 않으며, 새로고침하면 사라집니다.</p>
@@ -79,7 +81,7 @@ export default function VisitForm({ seed, onDone }: { seed: string; onDone: () =
         </motion.div>
       )}
       <div className="sticky bottom-0 mt-6 -mx-6 border-t border-line bg-white px-6 py-4 md:-mx-9 md:px-9">
-        {error && <p role="alert" className="mb-3 rounded-xl bg-flag-soft px-3.5 py-2.5 text-flag-deep">{error}</p>}
+        {error && <p role="alert" className="mb-3 rounded-xl bg-peony-soft px-3.5 py-2.5 text-rose">{error}</p>}
         <div className="flex justify-end gap-2"><button type="button" className="btn-line" onClick={onDone}>닫기</button><button className="btn-ink">기록 저장</button></div>
       </div>
     </form>

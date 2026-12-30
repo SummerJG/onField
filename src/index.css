@@ -1,24 +1,34 @@
 @import 'tailwindcss';
 
+/* 색상표 출처: ON FIELD 디자인 가이드. 글자용 색은 읽기 쉽도록 조금 더 진하게 쓴다. */
 @theme {
   --font-sans: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
-  --color-ink: #10223a;
-  --color-ink-2: #46566b;
-  --color-sky: #4fb3e8;
-  --color-sky-soft: #dff1fb;
-  --color-sky-deep: #11638f;
-  --color-flag: #ff7a1a;
-  --color-flag-soft: #ffeadb;
-  --color-flag-deep: #a34300;
-  --color-line: #e3e6ea;
-  --color-well: #f5f6f7;
+  --font-num: Poppins, 'Pretendard Variable', Pretendard, sans-serif;
+  --color-dusk: #3957a3;
+  --color-dusk-soft: #e8eefb;
+  --color-thunder: #434f70;
+  --color-plum: #4c0c29;
+  --color-rose: #833945;
+  --color-peony: #e5a3ad;
+  --color-peony-soft: #fcebee;
+  --color-olive: #83854e;
+  --color-olive-deep: #64672f;
+  --color-olive-soft: #f0f1e2;
+  --color-lemon: #eace94;
+  --color-lemon-soft: #fcf4e0;
+  --color-powder: #a4bcc8;
+  --color-ink: #1b2d55;
+  --color-ink-2: #56617f;
+  --color-line: #e3e6ee;
+  --color-well: #f3f5f9;
+  --color-page: #f9f9f7;
 }
 
 :root { color-scheme: light; }
 html, body, #root { height: 100%; }
 body {
   margin: 0;
-  background: #fff;
+  background: var(--color-page);
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 15px;
@@ -29,18 +39,20 @@ body {
 }
 button, [role='button'], select, summary { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-dusk); outline-offset: 2px; }
+.big { font-family: var(--font-num); font-weight: 700; letter-spacing: -0.02em; }
 .num { font-variant-numeric: tabular-nums; }
 
 @layer components {
+  .card { @apply rounded-[20px] border border-line bg-white; }
   .field {
     @apply w-full min-h-11 rounded-xl border border-line bg-white px-3.5 py-2.5 text-base text-ink transition-colors hover:border-ink/40 focus:border-ink;
   }
   .btn, .btn-ink, .btn-line {
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold transition-[background-color,color,transform] active:scale-[0.97] disabled:opacity-40;
   }
-  .btn-ink { @apply bg-ink text-white hover:bg-[#1d3657]; }
-  .btn-line { @apply border border-line bg-white text-ink hover:border-ink; }
+  .btn-ink { @apply bg-dusk text-white hover:bg-[#2f4a8e]; }
+  .btn-line { @apply border border-line bg-white text-ink hover:border-dusk hover:text-dusk; }
 }
 
 @media (prefers-reduced-motion: reduce) {
