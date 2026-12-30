@@ -14,13 +14,13 @@ export const addDays = (d: string, n: number) => {
 }
 
 export const teachers: Teacher[] = [
-  { id: 'TCH-000001', name: '한서윤', email: 'admin@onfield.example', role: '관리자', status: '승인' },
-  { id: 'TCH-000002', name: '도민재', email: 'teacher@onfield.example', role: '교사', status: '승인' },
-  { id: 'TCH-000003', name: '유하람', email: 'haram@onfield.example', role: '교사', status: '승인' },
-  { id: 'TCH-000004', name: '백지온', email: 'jion@onfield.example', role: '교사', status: '승인' },
-  { id: 'TCH-000005', name: '남은채', email: 'eunchae@onfield.example', role: '교사', status: '승인' },
-  { id: 'TCH-000006', name: '서다온', email: 'daon@onfield.example', role: '교사', status: '승인 대기', requestedAt: '2026-12-29' },
-  { id: 'TCH-000007', name: '문가람', email: 'garam@onfield.example', role: '교사', status: '승인 대기', requestedAt: '2026-12-30' },
+  { id: 'TCH-000001', name: '고지현', email: 'gyeongbokbis@clode.com', role: '관리자', status: '승인' },
+  { id: 'TCH-000002', name: '도민재', email: 'teacher@clode.com', role: '교사', status: '승인' },
+  { id: 'TCH-000003', name: '유하람', email: 'haram@clode.com', role: '교사', status: '승인' },
+  { id: 'TCH-000004', name: '백지온', email: 'jion@clode.com', role: '교사', status: '승인' },
+  { id: 'TCH-000005', name: '남은채', email: 'eunchae@clode.com', role: '교사', status: '승인' },
+  { id: 'TCH-000006', name: '서다온', email: 'daon@clode.com', role: '교사', status: '승인 대기', requestedAt: '2026-12-29' },
+  { id: 'TCH-000007', name: '문가람', email: 'garam@clode.com', role: '교사', status: '승인 대기', requestedAt: '2026-12-30' },
 ]
 
 export const classes: (ClassRoom & { homeroomId: string })[] = [

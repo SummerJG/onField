@@ -33,7 +33,7 @@ export default function App() {
   const inDetail = path.startsWith('student-')
   const detail = inDetail ? findStudent(path.slice(8)) : undefined
   const page = inDetail ? (query || 'students') : path
-  const items = me?.role === '관리자' ? [...nav, { id: 'import', label: '학생 등록', icon: FileSpreadsheet, tone: 'olive' as const }, { id: 'members', label: '회원 승인', icon: UserCheck, tone: 'lemon' as const }] : nav
+  const items = me?.role === '관리자' ? [...nav, { id: 'import', label: '학생 등록', icon: FileSpreadsheet, tone: 'olive' as const }, { id: 'members', label: '회원 관리', icon: UserCheck, tone: 'lemon' as const }] : nav
   const current = items.some((n) => n.id === page) ? page : 'dashboard'
   const pending = members.filter((m) => m.status === '승인 대기').length
 

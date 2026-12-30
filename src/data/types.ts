@@ -4,7 +4,7 @@
  * 데이터베이스를 연결할 때 회원의 teacher_id 로 바꾼다.
  */
 export type MemberStatus = '승인 대기' | '승인' | '거절' | '중지' | '미가입'
-export interface Teacher { id: string; name: string; email: string; role: '관리자' | '교사'; status: MemberStatus; requestedAt?: string }
+export interface Teacher { id: string; name: string; email: string; role: '관리자' | '교사'; status: MemberStatus; requestedAt?: string; key?: { salt: string; hash: string } }
 export interface ClassRoom { id: string; year: number; department: string; grade: number; room: number }
 export interface Student { id: string; name: string; gender: '남' | '여'; year: number; number: string; classId: string; special?: string }
 export interface Company { id: string; name: string; address: string; contact: string; phone: string }

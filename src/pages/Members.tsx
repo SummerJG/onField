@@ -18,9 +18,9 @@ export default function Members() {
   }
   return (
     <div className="mx-auto max-w-[1240px] px-5 py-7 md:px-9">
-      <h1 className="text-[32px] leading-tight font-bold tracking-tight">회원 승인</h1>
-      <p className="mt-1 text-ink-2">승인한 이메일만 로그인할 수 있습니다.</p>
-      <h2 className="mt-8 mb-3 text-lg font-bold">승인 대기 <span className="num">{pending.length}</span></h2>
+      <h1 className="text-[32px] leading-tight font-bold tracking-tight">회원 관리</h1>
+      <p className="mt-1 text-ink-2">승인한 교사만 로그인할 수 있습니다. 학생은 가입할 수 없습니다.</p>
+      <h2 className="mt-8 mb-3 text-lg font-bold">가입 신청 <span className="num">{pending.length}</span></h2>
       {pending.length === 0 && <Empty title="기다리는 신청이 없습니다" />}
       <ul className="grid gap-3 md:grid-cols-2">
         <AnimatePresence mode="popLayout">
@@ -33,13 +33,7 @@ export default function Members() {
           ))}
         </AnimatePresence>
       </ul>
-      <form onSubmit={add} className="mt-10 max-w-xl">
-        <label className="text-lg font-bold" htmlFor="pre-email">이메일 미리 승인</label>
-        <p className="text-ink-2">등록해 두면 가입하자마자 로그인할 수 있습니다.</p>
-        <div className="mt-3 flex gap-2"><input id="pre-email" type="email" required className="field" value={email} onChange={(e) => { setEmail(e.target.value); setError('') }} placeholder="name@school.kr" /><button className="btn-ink shrink-0">등록</button></div>
-        {error && <p role="alert" className="mt-2 text-rose">{error}</p>}
-      </form>
-      <h2 className="mt-10 mb-2 text-lg font-bold">전체 회원</h2>
+      <h2 className="mt-10 mb-2 text-lg font-bold">가입된 회원 <span className="num">{rest.filter((m) => m.status === '승인').length}</span></h2>
       <ul className="card px-5">
         {rest.map((m) => (
           <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line py-3 last:border-0">
@@ -49,6 +43,12 @@ export default function Members() {
           </li>
         ))}
       </ul>
+      <form onSubmit={add} className="mt-10 max-w-xl">
+        <label className="text-lg font-bold" htmlFor="pre-email">이메일 미리 승인</label>
+        <p className="text-ink-2">등록해 두면 가입하자마자 로그인할 수 있습니다.</p>
+        <div className="mt-3 flex gap-2"><input id="pre-email" type="email" required className="field" value={email} onChange={(e) => { setEmail(e.target.value); setError('') }} placeholder="name@school.kr" /><button className="btn-ink shrink-0">등록</button></div>
+        {error && <p role="alert" className="mt-2 text-rose">{error}</p>}
+      </form>
     </div>
   )
 }

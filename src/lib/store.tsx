@@ -1,19 +1,21 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import adminKey from '../data/download-key.json'
 import { teachers } from '../data/members'
 import type { Dataset, MemberStatus, Photo, Teacher, Visit } from '../data/types'
 import { TODAY, hydrate, realToday } from './derive'
 import { applyImport, type Parsed } from './importer'
 import { readImport, sampleFiles } from './files'
+import { derive, makeKey } from './password'
 import { load, loadFiles, remove, save, saveFiles } from './storage'
 
-export type LoginResult = 'ok' | 'none' | 'pending' | 'blocked'
+export type LoginResult = 'ok' | 'none' | 'password' | 'role' | 'pending' | 'blocked'
 export interface Photos { id: Record<string, string>; field: Record<string, Photo[]>; cover: Record<string, string>; visit: Record<string, Photo[]> }
 const noPhotos: Photos = { id: {}, field: {}, cover: {}, visit: {} }
 interface Store {
   members: Teacher[]; me?: Teacher; data: Dataset; visits: Visit[]; photos: Photos; ready: boolean; toast?: string
-  login(email: string): LoginResult
+  login(role: Teacher['role'], email: string, password: string): Promise<LoginResult>
   logout(): void
-  signup(name: string, email: string): 'approved' | 'pending' | 'exists'
+  signup(name: string, email: string, password: string): Promise<'approved' | 'pending' | 'exists'>
   setMember(id: string, status: MemberStatus): void
   preapprove(email: string): boolean
   importData(p: Parsed, overwrite: boolean, photos?: Pick<Photos, 'id' | 'field'>): void
@@ -31,11 +33,11 @@ const norm = (e: string) => e.trim().toLowerCase()
 const addPhotos = (old: Photo[] = [], more: Photo[]) => [...old, ...more.filter((p) => !old.some((o) => o.url === p.url))]
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [members, setMembers] = useState<Teacher[]>(() => load('members', teachers))
+  const [members, setMembers] = useState<Teacher[]>(() => load('accounts', teachers))
   const [data, setData] = useState<Dataset>(() => load('data', { bundles: [] }))
   const [visits, setVisits] = useState<Visit[]>(() => load('visits', []))
   const [photos, setPhotos] = useState<Photos | null>(null)
-  const [meId, setMeId] = useState<string | null>(() => load<string | null>('me', null))
+  const [meId, setMeId] = useState<string | null>(() => load<string | null>('session', null))
   // 처음 온 사람에게는 예시 엑셀과 사진을 적용해 보여 준다. 한 번 비운 뒤에는 다시 채우지 않는다.
   const [ready, setReady] = useState(() => data.bundles.length > 0 || load('seeded', false))
   const started = useRef(false)
@@ -57,11 +59,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setReady(true)
     })()
   }, [ready])
-  useEffect(() => save('members', members), [members])
+  useEffect(() => save('accounts', members), [members])
   useEffect(() => save('data', data), [data])
   useEffect(() => save('visits', visits), [visits])
   useEffect(() => { if (photos) void saveFiles('photos', photos) }, [photos])
-  useEffect(() => save('me', meId), [meId])
+  useEffect(() => save('session', meId), [meId])
   useEffect(() => {
     if (!toast) return
     const t = setTimeout(() => setToast(undefined), 3200)
@@ -75,24 +77,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       members, data, visits, photos: photos ?? noPhotos, ready, toast,
       // 승인이 취소되면 열려 있던 화면도 곧바로 닫힌다.
       me: members.find((m) => m.id === meId && m.status === '승인'),
-      login(email) {
+      async login(role, email, password) {
         const m = members.find((x) => x.email === norm(email))
         if (!m || m.status === '미가입') return 'none'
+        // 따로 정한 비밀번호가 없는 예시 회원은 관리자 비밀번호와 같은 값을 쓴다.
+        const k = m.key ?? adminKey
+        if ((await derive(password, k.salt)) !== k.hash) return 'password'
+        if (m.role !== role) return 'role'
         if (m.status === '승인 대기') return 'pending'
         if (m.status !== '승인') return 'blocked'
         setMeId(m.id)
         return 'ok'
       },
       logout: () => setMeId(null),
-      signup(name, email) {
+      async signup(name, email, password) {
         const e = norm(email)
         const found = members.find((m) => m.email === e)
-        if (found?.status === '미가입') {
-          setMembers(members.map((m) => (m === found ? { ...m, name: name.trim(), status: '승인' } : m)))
+        if (found && found.status !== '미가입') return 'exists'
+        const key = await makeKey(password)
+        if (found) {
+          setMembers(members.map((m) => (m === found ? { ...m, name: name.trim(), status: '승인', key } : m)))
           return 'approved'
         }
-        if (found) return 'exists'
-        setMembers([...members, { id: nextId(), name: name.trim(), email: e, role: '교사', status: '승인 대기', requestedAt: realToday() }])
+        // 가입은 교사만 할 수 있다. 관리자 권한은 가입으로 얻을 수 없다.
+        setMembers([...members, { id: nextId(), name: name.trim(), email: e, role: '교사', status: '승인 대기', requestedAt: realToday(), key }])
         return 'pending'
       },
       setMember: (id, status) => setMembers(members.map((m) => (m.id === id ? { ...m, status } : m))),
