@@ -5,9 +5,31 @@ import type { Sheet } from './importer'
 /** claude.ai 미리보기 안에서는 파일 내려받기가 막혀 있다. */
 export const canDownload = import.meta.env.MODE !== 'single'
 
-export async function readWorkbook(file: File): Promise<Sheet[]> {
-  const { default: read } = await import('read-excel-file/browser')
-  return (await read(file, { worker: false } as never)) as unknown as Sheet[]
+export type Opened = { books: { name: string; sheets: Sheet[] }[]; images: File[]; problems: { where: string; text: string }[] }
+/** 확장자가 없거나 바뀐 파일도 있어서 이름 대신 내용으로 종류를 판단한다. zip은 풀어서 안의 파일을 읽는다. */
+export async function openFiles(files: File[]): Promise<Opened> {
+  const out: Opened = { books: [], images: [], problems: [] }
+  const fail = (f: File, text: string) => out.problems.push({ where: f.name, text })
+  for (const f of files) {
+    try {
+      const h = new Uint8Array(await f.slice(0, 12).arrayBuffer()), is = (...b: number[]) => b.every((x, i) => h[i] === x)
+      if (is(0xff, 0xd8) || is(0x89, 0x50, 0x4e, 0x47) || (is(0x52, 0x49, 0x46, 0x46) && h[8] === 0x57)) { out.images.push(f); continue }
+      if (is(0xd0, 0xcf)) { fail(f, '예전 형식(.xls)이거나 암호가 걸린 파일입니다. 엑셀에서 암호를 풀고 .xlsx로 다시 저장해 주세요.'); continue }
+      if (!is(0x50, 0x4b)) { fail(f, /\.xlsx$/i.test(f.name) ? '엑셀 내용을 읽을 수 없습니다. 문서 보안 프로그램이 적용된 파일이라면 해제한 뒤 올려 주세요.' : '엑셀(.xlsx)이나 사진 파일이 아닙니다.'); continue }
+      const { unzipSync } = await import('fflate')
+      const bytes = new Uint8Array(await f.arrayBuffer()), names: string[] = []
+      const inner = unzipSync(bytes, { filter: (x) => { names.push(x.name); return /\.(xlsx|jpe?g|png|webp)$/i.test(x.name) && !/^(__MACOSX|xl)\//.test(x.name) && x.originalSize < 3e7 } })
+      if (names.some((n) => n.startsWith('xl/'))) {
+        const { default: read } = await import('read-excel-file/browser')
+        out.books.push({ name: f.name, sheets: (await read(new Blob([bytes]) as File, { worker: false } as never)) as unknown as Sheet[] })
+      } else {
+        const more = await openFiles(Object.entries(inner).map(([n, b]) => new File([b as BlobPart], n.split('/').pop()!)))
+        out.books.push(...more.books); out.images.push(...more.images); out.problems.push(...more.problems)
+        if (!Object.keys(inner).length) fail(f, '압축 파일 안에 엑셀이나 사진이 없습니다.')
+      }
+    } catch (e) { fail(f, `파일을 열 수 없습니다. 엑셀에서 다시 저장한 뒤 올려 주세요. (${e instanceof Error ? e.message : '알 수 없는 오류'})`) }
+  }
+  return out
 }
 export async function saveWorkbook(name: string, students: Row[], visits: Row[], today = '') {
   const { default: write } = await import('write-excel-file/browser')

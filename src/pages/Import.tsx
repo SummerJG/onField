@@ -1,12 +1,12 @@
 import { motion } from 'motion/react'
-import { useState, type DragEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CircleAlert, Download, FileSpreadsheet, ImagePlus, Sparkles, Trash2, UserPlus } from 'lucide-react'
 import { Badge, IconTile } from '../components/ui'
 import type { Photo } from '../data/types'
 import { STUDENT_SHEET, columns } from '../lib/columns'
 import { TODAY, fmt, realToday } from '../lib/derive'
-import { canDownload, readWorkbook, sampleFiles, saveWorkbook, toPhoto } from '../lib/files'
-import { compare, parseSheets, statusFrom, type Cell, type Issue, type Kind, type Parsed, type Sheet } from '../lib/importer'
+import { canDownload, openFiles, sampleFiles, saveWorkbook, toPhoto } from '../lib/files'
+import { compare, parseSheets, statusFrom, type Cell, type Issue, type Kind, type Parsed } from '../lib/importer'
 import { go } from '../lib/route'
 import { useStore } from '../lib/store'
 
@@ -37,12 +37,10 @@ export default function Import() {
     if (!files.length) return
     setBusy(true); setError(''); setView(null)
     try {
-      const books = files.filter((f) => /\.xlsx$/i.test(f.name)), images = files.filter((f) => /\.(jpe?g|png|webp)$/i.test(f.name))
-      const rest = files.filter((f) => !books.includes(f) && !images.includes(f))
-      const sheets: Sheet[] = []
-      for (const f of books) sheets.push(...(await readWorkbook(f)))
-      const p: Parsed = books.length ? parseSheets(sheets, realToday(), data.bundles) : { bundles: [], visits: [], errors: [], warnings: [] }
-      for (const f of rest) p.errors.push({ where: f.name, text: /\.(xls|csv|hwp|hwpx)$/i.test(f.name) ? "'다른 이름으로 저장'에서 .xlsx 형식으로 바꿔 주세요." : '지원하지 않는 파일입니다.' })
+      const { books, images, problems } = await openFiles(files)
+      if (!books.length && !images.length) { setError(problems.map((x) => `${x.where}: ${x.text}`).join('\n')); setBusy(false); return }
+      const p: Parsed = books.length ? parseSheets(books.flatMap((b) => b.sheets), realToday(), data.bundles) : { bundles: [], visits: [], errors: [], warnings: [] }
+      p.errors.push(...problems)
       // 사진은 파일 이름의 학번으로 학생을 찾는다. 같은 학번이 여러 학년도에 있으면 최근 학년도로 연결한다.
       const byNumber = new Map([...data.bundles, ...p.bundles].sort((a, b) => a.student.year - b.student.year).map((b) => [b.student.number, b.student.id]))
       const pics: Preview['pics'] = { id: {}, field: {} }
@@ -57,14 +55,23 @@ export default function Import() {
         } catch { p.errors.push({ where: f.name, text: '사진을 읽을 수 없습니다. JPG나 PNG로 바꿔 주세요.' }) }
       }
       show(files.length === 1 ? files[0].name : `${files[0].name} 외 ${files.length - 1}개`, p, pics, n)
-    } catch { setError('파일을 열 수 없습니다. 암호가 걸려 있지 않은 .xlsx 파일인지 확인해 주세요.') }
+    } catch (e) { setError(`파일을 처리하지 못했습니다. (${e instanceof Error ? e.message : '알 수 없는 오류'})`) }
     setBusy(false)
   }
-  const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); void take([...e.dataTransfer.files]) }
+  const latest = useRef(take)
+  latest.current = take
+  // 점선 밖에 놓아도 브라우저가 파일을 열어 버리지 않고 똑같이 읽는다.
+  useEffect(() => {
+    const stop = (e: DragEvent) => { e.preventDefault(); setOver(e.type === 'dragover') }
+    const drop = (e: DragEvent) => { stop(e); void latest.current([...(e.dataTransfer?.files ?? [])]) }
+    addEventListener('dragover', stop); addEventListener('dragleave', stop); addEventListener('drop', drop)
+    return () => { removeEventListener('dragover', stop); removeEventListener('dragleave', stop); removeEventListener('drop', drop) }
+  }, [])
 
   const count = (k: Kind) => (view ? Object.values(view.kinds).filter((x) => x === k).length : 0)
   const total = count('신규') + (overwrite ? count('변경') : 0)
   const visitCount = view?.visits.reduce((a, v) => a + v.students.length, 0) ?? 0
+  const ready = !!view && (total > 0 || visitCount > 0 || view.photoCount > 0), applyText = total ? `학생 ${total}명 적용하기` : '적용하기'
   const apply = () => {
     if (!view) return
     importData(view, overwrite, view.pics)
@@ -107,23 +114,24 @@ export default function Import() {
       </div>
 
       <section className="mt-6 grid gap-4 xl:grid-cols-[1.5fr_1fr]">
-        <label onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={drop} className={`card grid min-h-[250px] cursor-pointer place-content-center justify-items-center gap-1 !border-2 border-dashed p-6 text-center transition-colors has-focus-visible:outline-2 ${over ? '!border-dusk bg-dusk-soft' : '!border-dusk/35 hover:!border-dusk'}`}>
+        <label className={`card grid min-h-[250px] cursor-pointer place-content-center justify-items-center gap-1 !border-2 border-dashed p-6 text-center transition-colors has-focus-visible:outline-2 ${over ? '!border-dusk bg-dusk-soft' : '!border-dusk/35 hover:!border-dusk'}`}>
           <motion.span animate={{ y: over ? -6 : 0 }}><IconTile icon={FileSpreadsheet} tone="olive" size={64} /></motion.span>
           <b className="mt-3 text-xl">{busy ? '파일을 읽는 중입니다' : '엑셀 파일을 여기에 놓으세요'}</b>
-          <span className="text-ink-2">또는 눌러서 고르기 (.xlsx). 사진도 함께 올릴 수 있습니다.</span>
-          <input id="import-files" type="file" multiple accept=".xlsx,image/jpeg,image/png,image/webp" disabled={busy} className="sr-only" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void take(f) }} />
+          <span className="text-ink-2">.xlsx 파일, 사진, 사진을 묶은 zip을 함께 올릴 수 있습니다.</span>
+          <span className="btn-ink mt-3">파일 고르기</span>
+          <input id="import-files" type="file" multiple disabled={busy} className="sr-only" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void take(f) }} />
         </label>
         <div className="grid gap-4">
           <div className="card p-5"><div className="flex items-center gap-3"><IconTile icon={Sparkles} tone="lemon" /><h2 className="font-bold">예시로 체험하기</h2></div><p className="mt-2 text-ink-2">가상 학생 48명의 엑셀과 사진 9장을 불러옵니다. 적용하기 전에 내용을 볼 수 있습니다.</p><button type="button" className="btn-ink mt-3 w-full" disabled={busy} onClick={() => { setBusy(true); void sampleFiles().then(take).catch(() => { setBusy(false); setError('예시 파일을 불러오지 못했습니다.') }) }}>예시 파일 불러오기</button></div>
           <div className="card p-5"><div className="flex items-center gap-3"><IconTile icon={ImagePlus} /><h2 className="font-bold">사진 파일 이름</h2></div><p className="num mt-2 text-ink-2"><b className="text-ink">30101.jpg</b> 증명사진<br /><b className="text-ink">30101_전표입력.jpg</b> 현장실습 사진</p></div>
         </div>
       </section>
-      {error && <p role="alert" className="mt-4 rounded-xl bg-peony-soft px-4 py-3 text-rose">{error}</p>}
+      {error && <p role="alert" className="mt-4 rounded-xl bg-peony-soft px-4 py-3 whitespace-pre-line text-rose">{error}</p>}
 
       {view && (
         <motion.section id="preview" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="card mt-4 scroll-mt-40 overflow-hidden lg:scroll-mt-4">
           <div className="p-5 md:p-7">
-            <h2 className="text-2xl font-bold tracking-tight">적용 전 확인</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl font-bold tracking-tight">파일을 읽었습니다. 아직 적용 전입니다</h2>{ready && <button type="button" className="btn-ink" onClick={apply}>{applyText}</button>}</div>
             <p className="text-ink-2">{view.title}{view.today && ` · 파일의 기준일 ${fmt(view.today)}`}</p>
             <dl className="mt-5 grid grid-cols-3 gap-y-4 md:grid-cols-6">
               {[['신규 학생', count('신규')], ['변경', count('변경')], ['동일', count('동일')], ['순회지도', visitCount], ['사진', view.photoCount], ['오류', view.errors.length]].map(([k, v]) => <div key={k}><dt className="text-[14px] text-ink-2">{k}</dt><dd className={`big text-3xl ${k === '오류' && v ? 'text-rose' : ''}`}>{v}</dd></div>)}
@@ -143,7 +151,7 @@ export default function Import() {
               </table>
             </div>
           )}
-          <div className="flex flex-wrap justify-end gap-2 border-t border-line p-4 md:px-7"><button type="button" className="btn-line" onClick={() => setView(null)}>취소</button><button type="button" className="btn-ink" disabled={!total && !visitCount && !view.photoCount} onClick={apply}>{total ? `학생 ${total}명 적용하기` : '적용하기'}</button></div>
+          <div className="flex flex-wrap justify-end gap-2 border-t border-line p-4 md:px-7"><button type="button" className="btn-line" onClick={() => setView(null)}>취소</button><button type="button" className="btn-ink" disabled={!ready} onClick={apply}>{applyText}</button></div>
         </motion.section>
       )}
 
