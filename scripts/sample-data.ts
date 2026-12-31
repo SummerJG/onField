@@ -24,7 +24,7 @@ export const teachers: Teacher[] = [
 ]
 
 export const classes: (ClassRoom & { homeroomId: string })[] = [
-  ['국제관광서비스학과', 1, 2], ['국제관광서비스학과', 2, 2], ['스마트경영과', 3, 3], ['AI융합콘텐츠과', 4, 4], ['AI융합콘텐츠과', 5, 4], ['콘텐츠디자인과', 6, 5], ['콘텐츠디자인과', 7, 5],
+  ['국제관광서비스과', 1, 2], ['국제관광서비스과', 2, 2], ['스마트경영과', 3, 3], ['AI융합콘텐츠과', 4, 4], ['AI융합콘텐츠과', 5, 4], ['콘텐츠디자인과', 6, 5], ['콘텐츠디자인과', 7, 5],
 ].map(([department, room, t]) => ({ id: `CLS-${pad(room as number)}`, year: YEAR, department: department as string, grade: 3, room: room as number, homeroomId: `TCH-${pad(t as number)}` }))
 
 export const jobs: Job[] = [
