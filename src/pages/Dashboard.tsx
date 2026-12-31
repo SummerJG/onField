@@ -75,7 +75,7 @@ export default function Dashboard() {
             <p className="relative mt-2 max-w-[48%] text-[14px] text-ink-2">{own ? '전체 담당 학생' : '전체 학생'} {total}명</p>
           </motion.button>
           {stats.map(({ s, list, icon, tone, wave }) => (
-            <motion.button type="button" key={s} whileHover={{ y: -4 }} whileTap={{ scale: 0.98 }} aria-haspopup="dialog" aria-label={`${s} 학생 명단 보기`} onClick={() => setShown({ title: s, list })} className="card group relative min-h-[150px] overflow-hidden p-4 text-left transition-shadow hover:shadow-[0_10px_28px_#1b2d551f] md:p-6">
+            <motion.button type="button" key={s} whileHover={{ y: -4 }} whileTap={{ scale: 0.98 }} aria-haspopup="dialog" aria-label={`${s} 학생 명단 보기`} onClick={() => setShown({ title: s, list })} className="card group relative flex min-h-[150px] flex-col justify-start overflow-hidden p-4 text-left transition-shadow hover:shadow-[0_10px_28px_#1b2d551f] md:p-6">
               <ChevronRight size={20} className="absolute top-4 right-3 z-10 text-ink-2 transition-transform group-hover:translate-x-1 max-sm:hidden" />
               <Wave className={wave} />
               <div className="relative flex flex-wrap items-center gap-2.5"><IconTile icon={icon} tone={tone} size={40} /><span className="font-bold">{s}</span></div>
