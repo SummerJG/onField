@@ -1,6 +1,6 @@
 /** 브라우저 저장소를 쓸 수 없는 환경에서도 앱이 멈추지 않게 감싼다. */
 const memory = new Map<string, string>()
-const PREFIX = 'onfield.v8.'
+const PREFIX = 'onfield.v9.'
 
 export function load<T>(key: string, fallback: T): T {
   try {

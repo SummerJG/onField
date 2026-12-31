@@ -50,8 +50,8 @@ export default function Dashboard() {
     { id: 'soon', title: '2주 안에 실습 종료', why: '취업 전환 여부를 확인하세요', list: mine(active.filter((i) => { const d = daysBetween(TODAY, i.plannedEnd); return d >= 0 && d <= 14 })) },
     { id: 'visit', title: '순회지도 전', why: '방문 기록이 아직 없습니다', list: mine(waiting), to: (i: Internship) => `visits--${i.studentId}` },
     { id: 'report', title: '보고서 미제출', why: own ? '서식 파일을 올려 주세요' : '방문은 마쳤고 제출만 남았습니다', list: uniq(mine(reports((s) => !s.submittedAt))), to: () => 'visits' },
-    { id: 'doc', title: '복교 서류 누락', why: '받지 못한 서류가 있습니다', list: mine(returns.filter((r) => r.docs.some((d) => !d.done)).map((r) => internshipOf(r.internshipId))) },
-    { id: 'agr', title: '협약서 없음', why: '아직 올린 파일이 없습니다', list: mine(active.filter((i) => !agreementOf(i))) },
+    { id: 'doc', title: '복교 서류 누락', why: '받지 못한 서류가 있습니다', list: mine(returns.filter((r) => r.docs.some((d) => !d.done)).map((r) => internshipOf(r.internshipId))), to: (i: Internship) => `returns--${i.studentId}` },
+    { id: 'agr', title: '협약서 없음', why: '아직 제출하지 않았습니다', list: mine(active.filter((i) => !agreementOf(i))), to: (i: Internship) => `agreements--${i.studentId}` },
   ].filter((t) => t.list.length)
   const visitors = uniq(active.map((i) => i.visitTeacherId)).sort()
 
@@ -145,7 +145,7 @@ export default function Dashboard() {
               <thead><tr className="border-b border-ink text-[14px]"><th className="py-2.5 pr-3 font-semibold">기업</th><th className="pr-3 font-semibold max-sm:hidden">참여 직무</th><th className="px-2 text-right font-semibold">실습 중</th><th className="px-2 text-right font-semibold">복교</th><th className="pl-2 text-right font-semibold">취업 전환</th></tr></thead>
               <tbody>
                 {companies.filter((c) => !own || internships.some((i) => i.companyId === c.id)).map((c) => { const l = internships.filter((i) => i.companyId === c.id), n = (s: string) => l.filter((i) => statusOf(i) === s).length; return (
-                  <tr key={c.id} className="border-b border-line"><td className="py-3 pr-3 font-semibold">{c.name}</td><td className="pr-3 text-ink-2 max-sm:hidden">{uniq(l.map((i) => jobOf(i.jobId).category)).join(', ')}</td><td className="px-2 text-right font-semibold">{n('실습 중')}</td><td className="px-2 text-right">{n('복교')}</td><td className="pl-2 text-right">{n('취업 전환')}</td></tr>
+                  <tr key={c.id} className="border-b border-line"><td className="py-3 pr-3 font-semibold"><a className="hover:underline" href={`#companies--${encodeURIComponent(c.id)}`}>{c.name}</a></td><td className="pr-3 text-ink-2 max-sm:hidden">{uniq(l.map((i) => jobOf(i.jobId).category)).join(', ')}</td><td className="px-2 text-right font-semibold">{n('실습 중')}</td><td className="px-2 text-right">{n('복교')}</td><td className="pl-2 text-right">{n('취업 전환')}</td></tr>
                 ) })}
               </tbody>
             </table>

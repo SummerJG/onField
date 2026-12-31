@@ -29,7 +29,7 @@ export async function previewReport({ name, blob }: ReportFile): Promise<Preview
       [...p.getElementsByTagNameNS('*', 't')].filter((t) => { let n = t.parentElement; while (n && n.localName !== 'p') n = n.parentElement; return n === p }).map((t) => t.textContent).join(''))).filter((t) => t.trim()).join('\n')
     return text ? { text } : { none: '화면에 보여 줄 글이 없습니다. 파일을 내려받아 확인해 주세요.' }
   }
-  return { none: '이 형식은 화면에서 바로 볼 수 없습니다. 내려받아 확인하거나, 교사에게 PDF로 올려 달라고 해주세요.' }
+  return { none: '이 형식은 화면에서 바로 볼 수 없습니다. 내려받아 확인해 주세요. PDF로 올리면 화면에서 바로 보입니다.' }
 }
 const toUrl = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => no(r.error); r.readAsDataURL(b) })
 

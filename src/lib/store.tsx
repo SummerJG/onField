@@ -3,6 +3,7 @@ import adminKey from '../data/download-key.json'
 import { teachers } from '../data/members'
 import type { Dataset, MemberStatus, Photo, Teacher, Visit, VisitStudent } from '../data/types'
 import { TODAY, hydrate, realToday } from './derive'
+import { agreementKey, markDoc, sampleAgreement, type Docs } from './docs'
 import { applyImport, type Parsed } from './importer'
 import { readImport, sampleFiles } from './files'
 import { derive, makeKey } from './password'
@@ -13,7 +14,7 @@ export type LoginResult = 'ok' | 'none' | 'password' | 'role' | 'pending' | 'blo
 export interface Photos { id: Record<string, string>; field: Record<string, Photo[]>; cover: Record<string, string>; visit: Record<string, Photo[]> }
 const noPhotos: Photos = { id: {}, field: {}, cover: {}, visit: {} }
 interface Store {
-  members: Teacher[]; me?: Teacher; data: Dataset; visits: Visit[]; photos: Photos; reports: Reports; ready: boolean; toast?: string
+  members: Teacher[]; me?: Teacher; data: Dataset; visits: Visit[]; photos: Photos; reports: Reports; docs: Docs; ready: boolean; toast?: string
   login(role: Teacher['role'], email: string, password: string): Promise<LoginResult>
   logout(): void
   signup(name: string, email: string, password: string): Promise<'approved' | 'pending' | 'exists'>
@@ -25,6 +26,8 @@ interface Store {
   /** 다시 올리면 관리자가 새로 읽어야 하므로 읽음 표시를 지운다. */
   submitReport(visitId: string, internshipId: string, file: File): void
   readReport(visitId: string, internshipId: string): void
+  addDoc(key: string, file: File): void
+  removeDoc(key: string, id: string): void
   setIdPhoto(studentId: string, url: string): void
   addField(studentId: string, photos: Photo[]): void
   setCover(studentId: string, url: string): void
@@ -41,6 +44,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [visits, setVisits] = useState<Visit[]>(() => load('visits', []))
   const [photos, setPhotos] = useState<Photos | null>(null)
   const [reports, setReports] = useState<Reports | null>(null)
+  const [docs, setDocs] = useState<Docs | null>(null)
   const [meId, setMeId] = useState<string | null>(() => load<string | null>('session', null))
   // 처음 온 사람에게는 예시 엑셀과 사진을 적용해 보여 준다. 한 번 비운 뒤에는 다시 채우지 않는다.
   const [ready, setReady] = useState(() => data.bundles.length > 0 || load('seeded', false))
@@ -49,6 +53,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // 아래 화면들이 그려지기 전에 표를 먼저 채운다.
   useMemo(() => hydrate(data), [data])
 
+  useEffect(() => { void loadFiles<Docs>('docs').then((p) => setDocs((now) => now ?? p ?? {})) }, [])
+  useEffect(() => { if (docs) void saveFiles('docs', docs) }, [docs])
   useEffect(() => { void loadFiles<Reports>('reports').then((p) => setReports((now) => now ?? p ?? {})) }, [])
   useEffect(() => { if (reports) void saveFiles('reports', reports) }, [reports])
   useEffect(() => { void loadFiles<Photos>('photos').then((p) => setPhotos((now) => now ?? p ?? noPhotos)) }, [])
@@ -59,7 +65,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const { p, pics } = await readImport(await sampleFiles(), [])
         const next = applyImport({ bundles: [] }, [], p, false)
-        setData(next.data); setVisits(next.visits); setPhotos({ ...noPhotos, ...pics })
+        const { number, ...paper } = await sampleAgreement()
+        const it = next.data.bundles.find((b) => b.student.number === number)?.internships[0]
+        const key = it && agreementKey(it.id)
+        setData(key ? markDoc(next.data, key, true) : next.data); setDocs(key ? { [key]: [paper] } : {})
+        setVisits(next.visits); setPhotos({ ...noPhotos, ...pics })
         const files: Reports = {}
         for (const f of await sampleReports()) {
           const ids = next.data.bundles.find((b) => b.student.number === f.number)?.internships.map((i) => i.id) ?? []
@@ -88,7 +98,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setVisits((all) => all.map((v) => v.id !== visitId ? v : { ...v, students: v.students.map((s) => s.internshipId !== internshipId ? s : { ...s, ...change }) }))
     const edit = (f: (p: Photos) => Photos) => setPhotos((p) => f(p ?? noPhotos))
     return {
-      members, data, visits, photos: photos ?? noPhotos, reports: reports ?? {}, ready, toast,
+      members, data, visits, photos: photos ?? noPhotos, reports: reports ?? {}, docs: docs ?? {}, ready, toast,
       // 승인이 취소되면 열려 있던 화면도 곧바로 닫힌다.
       me: members.find((m) => m.id === meId && m.status === '승인'),
       async login(role, email, password) {
@@ -134,7 +144,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           field: { ...x.field, ...Object.fromEntries(Object.entries(more.field).map(([k, v]) => [k, addPhotos(x.field[k], v)])) },
         }))
       },
-      clearData() { save('seeded', true); setData({ bundles: [] }); setVisits([]); setPhotos(noPhotos); setReports({}); remove('draft') },
+      clearData() { save('seeded', true); setData({ bundles: [] }); setVisits([]); setPhotos(noPhotos); setReports({}); setDocs({}); remove('draft') },
       addVisit(v, pics, report) {
         const id = `VIS:${v.companyId}|${v.date}|${v.teacherId}|${Date.now()}`
         setVisits([...visits, { ...v, id, students: report ? v.students.map((x) => ({ ...x, submittedAt: TODAY })) : v.students }])
@@ -146,12 +156,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         mark(visitId, internshipId, { submittedAt: TODAY, confirmedAt: undefined })
       },
       readReport: (visitId, internshipId) => mark(visitId, internshipId, { confirmedAt: TODAY }),
+      addDoc(key, file) {
+        const by = members.find((m) => m.id === meId)?.name ?? ''
+        setDocs((x) => ({ ...x, [key]: [...(x?.[key] ?? []), { id: `${Date.now()}`, name: file.name.normalize('NFC'), blob: file, at: TODAY, by }] }))
+        setData((d) => markDoc(d, key, true))
+      },
+      removeDoc(key, id) {
+        const left = (docs?.[key] ?? []).filter((f) => f.id !== id)
+        setDocs((x) => ({ ...x, [key]: left }))
+        if (!left.length) setData((d) => markDoc(d, key, false))
+      },
       setIdPhoto: (id, url) => edit((x) => ({ ...x, id: { ...x.id, [id]: url } })),
       addField: (id, pics) => edit((x) => ({ ...x, field: { ...x.field, [id]: addPhotos(x.field[id], pics) } })),
       setCover: (id, url) => edit((x) => ({ ...x, cover: { ...x.cover, [id]: url } })),
       notify: setToast,
     }
-  }, [members, data, visits, photos, reports, ready, meId, toast])
+  }, [members, data, visits, photos, reports, docs, ready, meId, toast])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

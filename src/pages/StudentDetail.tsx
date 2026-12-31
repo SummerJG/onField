@@ -4,6 +4,7 @@ import { Avatar } from '../components/Avatar'
 import { FieldPhoto, useLightbox } from '../components/Lightbox'
 import { Badge, IconTile, Wave, type Tone } from '../components/ui'
 import type { Student } from '../data/types'
+import { agreementKey } from '../lib/docs'
 import { toPhotos } from '../lib/files'
 import { AGREEMENT_LABEL, TODAY, agreementOf, certificates, classOf, companyOf, daysBetween, employments, fmt, internshipsOf, jobOf, returnOf, rows, statusOf, teacherName, visitsOf } from '../lib/derive'
 import { useStore } from '../lib/store'
@@ -12,7 +13,7 @@ interface Event { date: string; icon: LucideIcon; title: string; text?: string; 
 
 
 export default function StudentDetail({ student }: { student: Student }) {
-  const { visits, me, photos, setIdPhoto, addField, setCover, notify } = useStore()
+  const { visits, me, photos, docs, setIdPhoto, addField, setCover, notify } = useStore()
   const zoom = useLightbox()
   // 읽을 수 없는 사진은 알려 준다.
   const pick = async (input: HTMLInputElement) => {
@@ -115,12 +116,12 @@ export default function StudentDetail({ student }: { student: Student }) {
           {list.length > 0 && (
             <section>
               <h3 className="border-b border-ink pb-2 font-bold">{AGREEMENT_LABEL}</h3>
-              <ul className="mt-3 grid gap-2.5">{list.map((it) => { const a = agreementOf(it); return <li key={it.id} className="flex gap-3"><FileText size={19} className={`mt-0.5 shrink-0 ${a ? 'text-dusk' : 'text-rose'}`} /><span><b className="block font-semibold">{companyOf(it.companyId).name}</b><span className={`text-[14px] ${a ? 'text-ink-2' : 'font-semibold text-rose'}`}>{a ? a.fileName : '아직 올리지 않음'}</span></span></li> })}</ul>
+              <ul className="mt-3 grid gap-2.5">{list.map((it) => { const a = agreementOf(it); return <li key={it.id} className="flex gap-3"><FileText size={19} className={`mt-0.5 shrink-0 ${a ? 'text-dusk' : 'text-rose'}`} /><span><b className="block font-semibold">{companyOf(it.companyId).name}</b>{docs[agreementKey(it.id)]?.map((f) => <span key={f.id} className="block text-[14px] break-all">{f.name}</span>)}<a href={`#agreements--${student.id}`} className={`text-[14px] underline underline-offset-2 ${a ? 'text-ink-2' : 'font-semibold text-rose'}`}>{docs[agreementKey(it.id)]?.length ? '협약서 열람' : a ? '제출됨, 파일 없음' : '미제출, 파일 올리기'}</a></span></li> })}</ul>
             </section>
           )}
           {ret && (
             <section>
-              <h3 className="border-b border-ink pb-2 font-bold">복교 서류</h3>
+              <h3 className="flex items-baseline justify-between border-b border-ink pb-2 font-bold">복교 서류<a href={`#returns--${student.id}`} className="text-[14px] font-semibold text-ink-2 underline underline-offset-2">파일 보기</a></h3>
               <ul className="mt-3 grid gap-2">{ret.docs.map((d) => <li key={d.name} className="flex items-center gap-2.5"><span className={`grid size-5 place-items-center rounded-md ${d.done ? 'bg-ink text-white' : 'border-2 border-rose'}`}>{d.done && <Check size={14} />}</span><span className="flex-1">{d.name}</span><span className={`text-[13px] ${d.done ? 'text-ink-2' : 'font-semibold text-rose'}`}>{d.done ? '제출' : '미제출'}</span></li>)}</ul>
             </section>
           )}

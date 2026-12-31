@@ -15,7 +15,7 @@ export interface Internship {
 }
 export interface ReturnCase {
   id: string; internshipId: string; date: string; reason: string; detail: string; teacherId: string
-  docs: { name: string; done: boolean }[]
+  /** byFile: 파일을 올려서 제출된 서류 */ docs: { name: string; done: boolean; byFile?: boolean }[]
   followups: { date: string; kind: '교육계획' | '상담' | '취업 준비'; text: string; state: '예정' | '진행' | '완료' }[]
 }
 export interface Employment { id: string; studentId: string; companyId: string; jobId: string; date: string; type: string; internshipId?: string }
