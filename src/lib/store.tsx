@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import adminKey from '../data/download-key.json'
 import { teachers } from '../data/members'
-import type { Dataset, MemberStatus, Photo, Teacher, Visit, VisitStudent } from '../data/types'
+import type { Certificate, Dataset, MemberStatus, Photo, Teacher, Visit, VisitStudent } from '../data/types'
 import { TODAY, hydrate, realToday } from './derive'
 import { agreementKey, markDoc, sampleAgreement, type Docs } from './docs'
 import { applyImport, type Parsed } from './importer'
@@ -26,6 +26,7 @@ interface Store {
   /** 다시 올리면 관리자가 새로 읽어야 하므로 읽음 표시를 지운다. */
   submitReport(visitId: string, internshipId: string, file: File): void
   readReport(visitId: string, internshipId: string): void
+  setCerts(studentId: string, certs: Certificate[]): void
   addDoc(key: string, file: File): void
   removeDoc(key: string, id: string): void
   setIdPhoto(studentId: string, url: string): void
@@ -156,6 +157,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         mark(visitId, internshipId, { submittedAt: TODAY, confirmedAt: undefined })
       },
       readReport: (visitId, internshipId) => mark(visitId, internshipId, { confirmedAt: TODAY }),
+      // 엑셀로 내려받을 때 쓰는 자료를 바로 고치므로 받은 파일에도 그대로 들어간다.
+      setCerts: (id, certificates) => setData((d) => ({ ...d, bundles: d.bundles.map((b) => (b.student.id === id ? { ...b, certificates } : b)) })),
       addDoc(key, file) {
         const by = members.find((m) => m.id === meId)?.name ?? ''
         setDocs((x) => ({ ...x, [key]: [...(x?.[key] ?? []), { id: `${Date.now()}`, name: file.name.normalize('NFC'), blob: file, at: TODAY, by }] }))

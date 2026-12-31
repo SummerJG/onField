@@ -6,16 +6,17 @@ import { DownloadStudents } from '../components/DownloadStudents'
 import { NoData } from '../components/NoData'
 import { Badge, Empty } from '../components/ui'
 import { useStore } from '../lib/store'
-import { canSeeStudent, classOf, companyOf, groupBy, jobOf, rows, teacherName, uniq, type Row } from '../lib/derive'
+import { canSeeStudent, certsOf, classOf, companyOf, groupBy, jobOf, rows, teacherName, uniq, type Row } from '../lib/derive'
 
 const room = (r: Row) => `${classOf(r.student.classId).room}반`
 const company = (r: Row) => (r.latest ? companyOf(r.latest.companyId).name : '')
 const job = (r: Row) => (r.latest ? jobOf(r.latest.jobId).category : '')
 const teacher = (r: Row) => (r.latest ? teacherName(r.latest.teacherId) : '')
 const views: Record<string, (r: Row) => string> = { 전체: () => '', 반별: room, 기업별: company, 직무별: job, 담당교사별: teacher }
-const filters: [string, (r: Row) => string][] = [
+/** 자격증처럼 값이 여러 개일 수 있는 항목은 하나라도 맞으면 보여 준다. */
+const filters: [string, (r: Row) => string | string[]][] = [
   ['학년도', (r) => String(r.student.year)], ['학과', (r) => classOf(r.student.classId).department], ['반', room], ['특별반', (r) => r.student.special ?? ''], ['기업', company],
-  ['직무', job], ['담당교사', teacher], ['실습 상태', (r) => r.status], ['취업 여부', (r) => (r.employed ? '취업' : '미취업')],
+  ['직무', job], ['담당교사', teacher], ['실습 상태', (r) => r.status], ['취업 여부', (r) => (r.employed ? '취업' : '미취업')], ['보유 자격증', (r) => certsOf(r.student.id).map((c) => c.name)],
 ]
 const tally = (list: Row[], f: (r: Row) => string) => [...groupBy(list.filter(f), f)].sort((a, b) => a[0].localeCompare(b[0], 'ko')).map(([k, v]) => `${k} ${v.length}명`).join(', ')
 
@@ -31,7 +32,7 @@ export default function Students() {
 
   const list = useMemo(() => all.filter((r) => {
     const t = q.trim().toLowerCase()
-    return (!t || [r.student.name, r.student.number, company(r)].some((x) => x.toLowerCase().includes(t))) && filters.every(([k, f]) => !pick[k] || f(r) === pick[k])
+    return (!t || [r.student.name, r.student.number, company(r)].some((x) => x.toLowerCase().includes(t))) && filters.every(([k, f]) => !pick[k] || [f(r)].flat().includes(pick[k]))
   }), [q, pick, all])
   const groups = [...groupBy(list, views[view])].sort((a, b) => (a[0] ? 0 : 1) - (b[0] ? 0 : 1) || a[0].localeCompare(b[0], 'ko'))
   const shown = useMemo(() => { const ids = new Set(list.map((r) => r.student.id)); return data.bundles.filter((b) => ids.has(b.student.id)) }, [list, data])
@@ -54,7 +55,7 @@ export default function Students() {
       </div>
       {more && (
         <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="mt-3 grid grid-cols-2 gap-3 card p-4 md:grid-cols-4">
-          {filters.map(([k, f]) => <label key={k} className="text-[14px] font-semibold">{k}<select id={`filter-${k}`} className="field mt-1 font-normal" value={pick[k] ?? ''} onChange={(e) => setPick({ ...pick, [k]: e.target.value })}><option value="">전체</option>{uniq(all.map(f).filter(Boolean)).sort((a, b) => a.localeCompare(b, 'ko')).map((o) => <option key={o}>{o}</option>)}</select></label>)}
+          {filters.map(([k, f]) => <label key={k} className="text-[14px] font-semibold">{k}<select id={`filter-${k}`} className="field mt-1 font-normal" value={pick[k] ?? ''} onChange={(e) => setPick({ ...pick, [k]: e.target.value })}><option value="">전체</option>{uniq(all.flatMap(f).filter(Boolean)).sort((a, b) => a.localeCompare(b, 'ko')).map((o) => <option key={o}>{o}</option>)}</select></label>)}
           <button type="button" className="btn-line col-span-full justify-self-start" onClick={clear} disabled={!count && !q}>조건 지우기</button>
         </motion.div>
       )}

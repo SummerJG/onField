@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect } from 'react'
-import { Building2, FileText, House, LogOut, FileSpreadsheet, MapPin, RefreshCw, UserCheck, UsersRound, type LucideIcon } from 'lucide-react'
+import { Award, Building2, FileText, House, LogOut, FileSpreadsheet, MapPin, RefreshCw, UserCheck, UsersRound, type LucideIcon } from 'lucide-react'
 import logo from './assets/logo.svg'
 import { LightboxProvider } from './components/Lightbox'
 import { IconTile, Sheet, type Tone } from './components/ui'
@@ -9,6 +9,7 @@ import { go, useRoute } from './lib/route'
 import { useStore } from './lib/store'
 import Agreements from './pages/Agreements'
 import Auth from './pages/Auth'
+import Certificates from './pages/Certificates'
 import Companies from './pages/Companies'
 import Dashboard from './pages/Dashboard'
 import Import from './pages/Import'
@@ -21,6 +22,7 @@ import Visits from './pages/Visits'
 const nav: { id: string; label: string; icon: LucideIcon; tone: Tone }[] = [
   { id: 'dashboard', label: '대시보드', icon: House, tone: 'blue' },
   { id: 'students', label: '학생', icon: UsersRound, tone: 'blue' },
+  { id: 'certificates', label: '자격증', icon: Award, tone: 'lemon' },
   { id: 'visits', label: '순회지도', icon: MapPin, tone: 'rose' },
   { id: 'companies', label: '기업', icon: Building2, tone: 'blue' },
   { id: 'returns', label: '복교', icon: RefreshCw, tone: 'olive' },
@@ -44,13 +46,13 @@ export default function App() {
     <LightboxProvider>
       {!me ? <Auth /> : (
         <div className="lg:flex">
-          <aside className="z-30 flex items-center gap-1 max-sm:flex-wrap border-b border-line bg-white px-4 py-2 max-lg:sticky max-lg:top-0 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:items-stretch lg:border-r lg:border-b-0 lg:px-4 lg:py-6">
-            <a href="#dashboard" className="mr-1 shrink-0 max-sm:mr-auto lg:mr-0 lg:mb-6"><img src={logo} alt="ON FIELD 온필드 홈" className="h-12 w-auto lg:h-auto lg:w-full" /></a>
-            <nav className={`flex flex-1 gap-1 max-sm:order-last max-sm:grid max-sm:basis-full max-sm:gap-0.5 ${items.length > 6 ? 'max-sm:grid-cols-4' : 'max-sm:grid-cols-6'} lg:flex-none lg:flex-col`} aria-label="주 메뉴">
+          <aside className="z-30 flex items-center gap-1 max-lg:flex-wrap border-b border-line bg-white px-4 py-2 max-lg:sticky max-lg:top-0 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:items-stretch lg:border-r lg:border-b-0 lg:px-4 lg:py-6">
+            <a href="#dashboard" className="mr-1 shrink-0 max-lg:mr-auto lg:mr-0 lg:mb-6"><img src={logo} alt="ON FIELD 온필드 홈" className="h-12 w-auto lg:h-auto lg:w-full" /></a>
+            <nav className={`flex flex-1 gap-1 max-lg:order-last max-lg:grid max-lg:basis-full max-lg:gap-0.5 ${items.length > 7 ? 'max-lg:grid-cols-5 sm:max-lg:grid-cols-9' : 'max-lg:grid-cols-4 sm:max-lg:grid-cols-7'} lg:flex-none lg:flex-col`} aria-label="주 메뉴">
               {items.map(({ id, label, icon, tone }) => (
                 <a key={id} href={`#${id}`} aria-current={current === id ? 'page' : undefined} aria-label={label} title={label} className={`relative flex min-h-11 shrink-0 items-center gap-3 rounded-2xl p-1.5 font-semibold whitespace-nowrap max-lg:flex-col max-lg:justify-center max-lg:gap-0.5 max-lg:px-1 max-lg:py-1 lg:pr-3 transition-colors ${current === id ? 'text-ink' : 'text-ink-2 hover:text-ink'}`}>
                   {current === id && <motion.span layoutId="nav" className="absolute inset-0 rounded-2xl bg-dusk-soft" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
-                  <span className="relative"><IconTile icon={icon} tone={tone} size={36} /></span><span className="relative max-lg:text-[13px] sm:max-md:hidden">{label}</span>
+                  <span className="relative"><IconTile icon={icon} tone={tone} size={36} /></span><span className="relative max-lg:text-[13px]">{label}</span>
                   {id === 'members' && pending > 0 && <span className="num relative ml-auto max-lg:absolute max-lg:-top-0.5 max-lg:left-[calc(50%+8px)] grid min-w-6 place-items-center rounded-full bg-rose px-1.5 text-[13px] font-bold text-white">{pending}</span>}
                 </a>
               ))}
@@ -67,6 +69,7 @@ export default function App() {
               {current === 'dashboard' && <Dashboard />}
               {current === 'students' && <Students />}
               {current === 'visits' && <Visits />}
+              {current === 'certificates' && <Certificates />}
               {current === 'companies' && <Companies />}
               {current === 'returns' && <Returns />}
               {current === 'agreements' && <Agreements />}

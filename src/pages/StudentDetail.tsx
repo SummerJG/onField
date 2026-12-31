@@ -6,7 +6,7 @@ import { Badge, IconTile, Wave, type Tone } from '../components/ui'
 import type { Student } from '../data/types'
 import { agreementKey } from '../lib/docs'
 import { toPhotos } from '../lib/files'
-import { AGREEMENT_LABEL, TODAY, agreementOf, certificates, classOf, companyOf, daysBetween, employments, fmt, internshipsOf, jobOf, returnOf, rows, statusOf, teacherName, visitsOf } from '../lib/derive'
+import { AGREEMENT_LABEL, TODAY, agreementOf, certsOf, classOf, companyOf, daysBetween, employments, fmt, internshipsOf, jobOf, returnOf, rows, statusOf, teacherName, visitsOf } from '../lib/derive'
 import { useStore } from '../lib/store'
 
 interface Event { date: string; icon: LucideIcon; title: string; text?: string; tone?: Tone }
@@ -26,7 +26,7 @@ export default function StudentDetail({ student }: { student: Student }) {
   const row = rows.find((r) => r.student.id === student.id)!
   const list = internshipsOf(student.id)
   const room = classOf(student.classId)
-  const certs = certificates.filter((c) => c.studentId === student.id)
+  const certs = certsOf(student.id)
   const now = row.latest
   const canVisit = now && row.status === '실습 중' && (me!.role === '관리자' || now.visitTeacherId === me!.name || now.teacherId === me!.name)
 
@@ -107,12 +107,10 @@ export default function StudentDetail({ student }: { student: Student }) {
               {row.status === '실습 중' && <p className="num mt-4 rounded-xl bg-well px-3.5 py-2.5 font-semibold">{now.plannedEnd < TODAY ? `예정 종료일이 ${daysBetween(now.plannedEnd, TODAY)}일 지났습니다` : `종료까지 ${daysBetween(TODAY, now.plannedEnd)}일`}</p>}
             </section>
           )}
-          {certs.length > 0 && (
-            <section>
-              <h3 className="border-b border-ink pb-2 font-bold">보유 자격증 <span className="num text-dusk">{certs.length}</span></h3>
-              <ul className="mt-3 grid gap-2">{certs.map((c) => <li key={c.id} className="flex items-baseline justify-between gap-3"><span className="font-medium">{c.name}</span>{c.date && <span className="num shrink-0 text-[13px] text-ink-2">{fmt(c.date)}</span>}</li>)}</ul>
-            </section>
-          )}
+          <section>
+            <h3 className="flex items-baseline justify-between border-b border-ink pb-2 font-bold"><span>보유 자격증 <span className="num text-dusk">{certs.length}</span></span><a href={`#certificates--${student.id}`} className="text-[14px] font-semibold text-ink-2 underline underline-offset-2">추가·수정</a></h3>
+            {certs.length > 0 && <ul className="mt-3 grid gap-2">{certs.map((c) => <li key={c.id} className="flex items-baseline justify-between gap-3"><span className="font-medium">{c.name}</span>{c.date && <span className="num shrink-0 text-[13px] text-ink-2">{fmt(c.date)}</span>}</li>)}</ul>}
+          </section>
           {list.length > 0 && (
             <section>
               <h3 className="border-b border-ink pb-2 font-bold">{AGREEMENT_LABEL}</h3>

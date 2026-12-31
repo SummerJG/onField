@@ -59,6 +59,7 @@ export const returnOf = (it: Internship) => maps.ret.get(it.id)
 export const agreementOf = (it: Internship) => maps.agr.get(it.id)
 export const statusOf = (it: Internship) => statusFrom(it, maps.ret.has(it.id), maps.hired.has(it.id), TODAY)
 export const internshipsOf = (studentId: string) => internships.filter((i) => i.studentId === studentId).sort((a, b) => b.start.localeCompare(a.start))
+export const certsOf = (studentId: string) => certificates.filter((c) => c.studentId === studentId)
 export const cumulative = (s: InternshipStatus) => new Set(internships.filter((i) => statusOf(i) === s).map((i) => i.studentId)).size
 /** 완료 기준(시연 기본값): 실습 기간 중 1회 이상 */
 export const visitsOf = (it: Internship, visits: Visit[]) => visits.filter((v) => v.students.some((s) => s.internshipId === it.id))
